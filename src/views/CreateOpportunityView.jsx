@@ -368,7 +368,9 @@ export default function CreateOpportunityView() {
       experience: jobData.experience.trim() || 'Not specified',
       desc: jobData.desc.trim(),
       perks: selectedPerks,
-      status: editingJob?.status || 'active',
+      status: editingJob?.status || 'pending_verification',
+      approval_status: 'PENDING_APPROVAL',
+      is_verified: false,
       posted: editingJob?.posted || 'Just now',
       applicantsCount: editingJob?.applicantsCount || 0,
       formConfig: resolvedFormConfig
@@ -379,7 +381,7 @@ export default function CreateOpportunityView() {
       showToast(`Opportunity "${newJob.title}" updated successfully!`, 'success');
     } else {
       addJob(newJob);
-      showToast(`Opportunity "${newJob.title}" published successfully!`, 'success');
+      showToast(`Opportunity "${newJob.title}" submitted for Admin Approval! It will appear publicly once approved.`, 'success');
     }
     navigateTo('careers');
   };

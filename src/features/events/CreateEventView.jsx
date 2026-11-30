@@ -638,7 +638,7 @@ export default function CreateEventView({
             if (appContext.setSelectedEventId) {
               appContext.setSelectedEventId(fullEvent.id);
             }
-            if (addToast) addToast('Event "' + fullEvent.name + '" published!', 'success');
+            if (addToast) addToast('Event "' + fullEvent.name + '" submitted for Admin Approval! It will appear publicly once approved.', 'success');
             if (onNavigate) {
               onNavigate('events');
             }

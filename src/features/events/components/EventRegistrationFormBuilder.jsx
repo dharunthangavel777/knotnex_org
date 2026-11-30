@@ -98,6 +98,9 @@ export default function EventRegistrationFormBuilder({
   const handleSaveDraft = () => {
     const fullEvent = {
       ...draftEvent,
+      status: 'pending_verification',
+      approval_status: 'PENDING_APPROVAL',
+      is_verified: false,
       capacity: capRegistrations ? capacityLimit : 9999,
       formConfig: {
         emergencyContactEnabled,
@@ -120,6 +123,9 @@ export default function EventRegistrationFormBuilder({
   const handlePublish = () => {
     const fullEvent = {
       ...draftEvent,
+      status: 'pending_verification',
+      approval_status: 'PENDING_APPROVAL',
+      is_verified: false,
       capacity: capRegistrations ? capacityLimit : 9999,
       formConfig: {
         emergencyContactEnabled,
@@ -740,7 +746,7 @@ export default function EventRegistrationFormBuilder({
             onMouseEnter={e => e.currentTarget.style.opacity = '0.92'}
             onMouseLeave={e => e.currentTarget.style.opacity = '1'}
           >
-            Publish Event &amp; Form &#10003;
+            Submit for Admin Approval &#10003;
           </button>
         </div>
       </div>

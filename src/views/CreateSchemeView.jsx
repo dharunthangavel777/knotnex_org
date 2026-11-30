@@ -178,7 +178,9 @@ export default function CreateSchemeView() {
       requirements,
       applicationSteps,
       faqs,
-      status: editingScheme?.status || 'active',
+      status: editingScheme?.status || 'pending_verification',
+      approval_status: 'PENDING_APPROVAL',
+      is_verified: false,
       applicantsCount: editingScheme?.applicantsCount || 0,
       formConfig: customFormConfig || {}
     };
@@ -189,7 +191,7 @@ export default function CreateSchemeView() {
       if (setEditingScheme) setEditingScheme(null);
     } else {
       addScheme(payload);
-      showToast(`Scheme "${payload.title}" published successfully!`, 'success');
+      showToast(`Scheme "${payload.title}" submitted for Admin Approval! It will appear publicly once approved.`, 'success');
     }
     navigateTo('schemes');
   };
