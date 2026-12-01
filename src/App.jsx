@@ -4,6 +4,7 @@ import { AppProvider, useApp } from './context/AppContext';
 // Layout & Common Components
 import Sidebar from './components/layout/Sidebar';
 import Header from './components/layout/Header';
+import MobileBottomNav from './components/layout/MobileBottomNav';
 import ToastContainer from './components/common/ToastContainer';
 import ModalManager from './components/modals/ModalManager';
 import ErrorBoundary from './components/common/ErrorBoundary';
@@ -163,6 +164,7 @@ function AppContent() {
         </main>
       </div>
 
+      <MobileBottomNav />
       <ModalManager />
       <ToastContainer />
     </div>

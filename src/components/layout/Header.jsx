@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useRef, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import SearchBar from '../common/SearchBar';
+import knotnexLogo from '../../assets/logo/logo-knotnex-purple-with-text.svg';
 
 export default function Header() {
   const {
@@ -57,6 +58,21 @@ export default function Header() {
           <line x1="3" y1="18" x2="21" y2="18" />
         </svg>
       </button>
+
+      {/* Mobile KnotNex Brand Mark */}
+      <div
+        className="appbar-mobile-brand"
+        onClick={() => navigateTo('dashboard')}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') navigateTo('dashboard');
+        }}
+        aria-label="KnotNex Organization Home"
+      >
+        <img src={knotnexLogo} alt="KnotNex" />
+        <span className="appbar-mobile-org-chip">org</span>
+      </div>
 
       {/* Center: Reusable Search Bar */}
       <div className="appbar-center-search">

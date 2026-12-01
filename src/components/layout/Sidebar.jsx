@@ -10,8 +10,26 @@ export default function Sidebar() {
     setIsSidebarCollapsed,
     isMobileSidebarOpen,
     setIsMobileSidebarOpen,
+    logout,
     showToast
   } = useApp();
+
+  // Prevent background scrolling when mobile drawer is open & close on Escape
+  useEffect(() => {
+    if (!isMobileSidebarOpen) {
+      document.body.style.overflow = '';
+      return;
+    }
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setIsMobileSidebarOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = '';
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isMobileSidebarOpen, setIsMobileSidebarOpen]);
 
   // Single-open accordion state: only ONE menu ('events' | 'careers' | 'schemes') can be open at a time!
   const [openMenu, setOpenMenu] = useState(() => {
@@ -357,6 +375,26 @@ export default function Sidebar() {
                   </svg>
                 </span>
                 {showFullSidebar && <span className="nav-pill-title">Settings</span>}
+              </div>
+
+              <div
+                className="sidebar-nav-pill sidebar-logout-pill"
+                onClick={logout}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') logout();
+                }}
+                title="Sign Out"
+              >
+                <span className="nav-pill-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                    <polyline points="16 17 21 12 16 7" />
+                    <line x1="21" y1="12" x2="9" y2="12" />
+                  </svg>
+                </span>
+                {showFullSidebar && <span className="nav-pill-title">Sign Out</span>}
               </div>
             </div>
           </nav>

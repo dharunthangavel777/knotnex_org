@@ -303,13 +303,13 @@ export default function OrgLoginScreen() {
                 disabled={isSubmitting}
                 style={{
                   width: '100%',
-                  height: '44px',
-                  padding: '0 14px',
+                  height: '48px',
+                  padding: '0 16px',
                   borderRadius: '12px',
-                  border: '1.5px solid #E5E7EB',
+                  border: '1px solid #CDC7E5',
                   fontSize: '14px',
-                  color: '#111827',
-                  background: '#FFFFFF',
+                  color: '#1A1A2E',
+                  background: '#F5F3FF',
                   boxSizing: 'border-box',
                   outline: 'none',
                 }}
@@ -363,13 +363,13 @@ export default function OrgLoginScreen() {
                   disabled={isSubmitting}
                   style={{
                     width: '100%',
-                    height: '44px',
-                    padding: '0 44px 0 14px',
+                    height: '48px',
+                    padding: '0 44px 0 16px',
                     borderRadius: '12px',
-                    border: '1.5px solid #E5E7EB',
+                    border: '1px solid #CDC7E5',
                     fontSize: '14px',
-                    color: '#111827',
-                    background: '#FFFFFF',
+                    color: '#1A1A2E',
+                    background: '#F5F3FF',
                     boxSizing: 'border-box',
                     outline: 'none',
                   }}
@@ -434,8 +434,8 @@ export default function OrgLoginScreen() {
               disabled={isSubmitting}
               style={{
                 width: '100%',
-                height: '46px',
-                borderRadius: '12px',
+                height: '48px',
+                borderRadius: '32px',
                 border: 'none',
                 background: isSubmitting ? '#8B6DF0' : '#6336EB',
                 color: '#FFFFFF',
@@ -447,7 +447,6 @@ export default function OrgLoginScreen() {
                 justifyContent: 'center',
                 gap: '8px',
                 marginTop: '4px',
-                boxShadow: '0 8px 20px -4px rgba(99, 54, 235, 0.4)',
               }}
             >
               {isSubmitting ? 'Signing In...' : 'Sign In to Dashboard'}
