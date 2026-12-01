@@ -1,6 +1,7 @@
 /**
  * KnotNex Organization Platform — API Client
- * Connects to the KnotNex Node.js backend.
+ * Connects to the KnotNex Node.js backend using independent web sessions
+ * (HTTP-only cookies + Bearer access token + automatic refresh).
  */
 
 const isLocal =
@@ -19,6 +20,7 @@ const FALLBACK_API_URL =
   'https://knotnex-backend-389663780266.asia-south1.run.app/api/v1';
 
 let currentBaseUrl = PRIMARY_API_URL;
+let refreshPromise = null;
 
 export const apiClient = {
   getBaseUrl() {
@@ -31,17 +33,27 @@ export const apiClient = {
 
   getToken() {
     try {
-      return localStorage.getItem('knotnex_token') || '';
+      return (
+        sessionStorage.getItem('knotnex_token') ||
+        localStorage.getItem('knotnex_token') ||
+        ''
+      );
     } catch {
       return '';
     }
   },
 
-  setToken(token) {
+  setToken(token, { persist = true } = {}) {
     try {
       if (token) {
-        localStorage.setItem('knotnex_token', token);
+        sessionStorage.setItem('knotnex_token', token);
+        if (persist) {
+          localStorage.setItem('knotnex_token', token);
+        } else {
+          localStorage.removeItem('knotnex_token');
+        }
       } else {
+        sessionStorage.removeItem('knotnex_token');
         localStorage.removeItem('knotnex_token');
       }
     } catch (e) {
@@ -49,8 +61,77 @@ export const apiClient = {
     }
   },
 
-  async request(endpoint, options = {}) {
-    const buildUrl = (base) => endpoint.startsWith('http') ? endpoint : `${base}${endpoint}`;
+  getRefreshToken() {
+    try {
+      return (
+        sessionStorage.getItem('knotnex_refresh_token') ||
+        localStorage.getItem('knotnex_refresh_token') ||
+        ''
+      );
+    } catch {
+      return '';
+    }
+  },
+
+  setRefreshToken(token, { persist = true } = {}) {
+    try {
+      if (token) {
+        sessionStorage.setItem('knotnex_refresh_token', token);
+        if (persist) {
+          localStorage.setItem('knotnex_refresh_token', token);
+        } else {
+          localStorage.removeItem('knotnex_refresh_token');
+        }
+      } else {
+        sessionStorage.removeItem('knotnex_refresh_token');
+        localStorage.removeItem('knotnex_refresh_token');
+      }
+    } catch (e) {
+      console.error('[apiClient] Failed to store refresh token', e);
+    }
+  },
+
+  async tryRefreshSession() {
+    if (refreshPromise) return refreshPromise;
+    refreshPromise = (async () => {
+      try {
+        const refreshToken = this.getRefreshToken();
+        const resp = await fetch(`${currentBaseUrl}/auth/org/refresh`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify(refreshToken ? { refreshToken } : {}),
+        });
+        if (!resp.ok) return false;
+        const json = await resp.json();
+        const tokens = json?.data?.tokens;
+        if (tokens?.accessToken) {
+          const persist = Boolean(
+            localStorage.getItem('knotnex_refresh_token') ||
+              localStorage.getItem('knotnex_token')
+          );
+          this.setToken(tokens.accessToken, { persist });
+          if (tokens.refreshToken) {
+            this.setRefreshToken(tokens.refreshToken, { persist });
+          }
+          return true;
+        }
+        return false;
+      } catch {
+        return false;
+      } finally {
+        refreshPromise = null;
+      }
+    })();
+    return refreshPromise;
+  },
+
+  async request(endpoint, options = {}, _retried = false) {
+    const buildUrl = (base) =>
+      endpoint.startsWith('http') ? endpoint : `${base}${endpoint}`;
     const token = this.getToken();
 
     const headers = {
@@ -61,17 +142,24 @@ export const apiClient = {
 
     if (token) {
       headers.Authorization = `Bearer ${token}`;
-    } else if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
-      // Local development mock token fallback for backend auth middleware
-      headers.Authorization = 'Bearer mock_organization';
     }
 
-    // Try currentBaseUrl first
+    const fetchOptions = {
+      ...options,
+      credentials: 'include',
+      headers,
+    };
+
+    const isAuthEndpoint =
+      endpoint.startsWith('/auth/org/login') ||
+      endpoint.startsWith('/auth/org/refresh') ||
+      endpoint.startsWith('/auth/org/logout') ||
+      endpoint.startsWith('/auth/forgot-password') ||
+      endpoint.startsWith('/auth/verify-forgot-otp') ||
+      endpoint.startsWith('/auth/reset-password');
+
     try {
-      const response = await fetch(buildUrl(currentBaseUrl), {
-        ...options,
-        headers,
-      });
+      const response = await fetch(buildUrl(currentBaseUrl), fetchOptions);
 
       const contentType = response.headers.get('content-type');
       let data = null;
@@ -81,24 +169,40 @@ export const apiClient = {
         data = await response.text();
       }
 
+      if (response.status === 401 && !_retried && !isAuthEndpoint) {
+        const refreshed = await this.tryRefreshSession();
+        if (refreshed) {
+          return this.request(endpoint, options, true);
+        }
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('knotnex:org-session-expired'));
+        }
+      }
+
       if (!response.ok) {
-        const errorMsg = data && data.message ? data.message : `HTTP ${response.status}`;
+        const errorMsg =
+          data && data.message ? data.message : `HTTP ${response.status}`;
         const err = new Error(errorMsg);
         err.status = response.status;
+        err.code = data?.code || data?.error?.code;
         err.data = data;
         throw err;
       }
 
       return data;
     } catch (primaryErr) {
-      // If primary failed due to network unreachable on localhost, seamlessly try FALLBACK_API_URL
+      if (primaryErr.status) {
+        throw primaryErr;
+      }
       if (currentBaseUrl !== FALLBACK_API_URL && !endpoint.startsWith('http')) {
         try {
-          console.info(`[apiClient] ${currentBaseUrl} unreachable, falling back to ${FALLBACK_API_URL}`);
-          const fallbackResp = await fetch(buildUrl(FALLBACK_API_URL), {
-            ...options,
-            headers,
-          });
+          console.info(
+            `[apiClient] ${currentBaseUrl} unreachable, falling back to ${FALLBACK_API_URL}`
+          );
+          const fallbackResp = await fetch(
+            buildUrl(FALLBACK_API_URL),
+            fetchOptions
+          );
 
           const contentType = fallbackResp.headers.get('content-type');
           let data = null;
@@ -109,16 +213,26 @@ export const apiClient = {
           }
 
           if (fallbackResp.ok) {
-            // Persist working base URL for subsequent calls
             currentBaseUrl = FALLBACK_API_URL;
             return data;
           }
-        } catch {
-          // Keep original error
+
+          const errorMsg =
+            data && data.message ? data.message : `HTTP ${fallbackResp.status}`;
+          const err = new Error(errorMsg);
+          err.status = fallbackResp.status;
+          err.code = data?.code;
+          err.data = data;
+          throw err;
+        } catch (fallbackErr) {
+          if (fallbackErr.status) throw fallbackErr;
         }
       }
 
-      console.warn(`[apiClient] Request to ${endpoint} failed:`, primaryErr.message);
+      console.warn(
+        `[apiClient] Request to ${endpoint} failed:`,
+        primaryErr.message
+      );
       throw primaryErr;
     }
   },
@@ -158,16 +272,16 @@ export const apiClient = {
     const headers = {};
     if (token) {
       headers.Authorization = `Bearer ${token}`;
-    } else if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
-      headers.Authorization = 'Bearer mock_organization';
     }
 
     const endpoint = '/uploads/image';
-    const buildUrl = (base) => endpoint.startsWith('http') ? endpoint : `${base}${endpoint}`;
+    const buildUrl = (base) =>
+      endpoint.startsWith('http') ? endpoint : `${base}${endpoint}`;
 
     try {
       const response = await fetch(buildUrl(currentBaseUrl), {
         method: 'POST',
+        credentials: 'include',
         headers,
         body: formData,
       });
@@ -181,6 +295,7 @@ export const apiClient = {
         try {
           const fallbackResp = await fetch(buildUrl(FALLBACK_API_URL), {
             method: 'POST',
+            credentials: 'include',
             headers,
             body: formData,
           });

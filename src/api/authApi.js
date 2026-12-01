@@ -2,17 +2,72 @@ import apiClient from './apiClient';
 
 export const authApi = {
   /**
-   * Verifies an SSO one-time code (OTC) issued by KnotNex Mobile App.
+   * Independent Organization Web Portal Login using Organization ID / Email + Password.
    */
-  async verifySsoCode(code) {
-    const res = await apiClient.post('/auth/sso-verify', { code });
-    if (res && res.data) {
-      if (res.data.sessionToken) {
-        apiClient.setToken(res.data.sessionToken);
+  async login({ identifier, password, rememberMe = true }) {
+    const res = await apiClient.post('/auth/org/login', {
+      identifier,
+      password,
+      rememberMe,
+    });
+    const payload = res?.data;
+    if (payload?.tokens?.accessToken) {
+      apiClient.setToken(payload.tokens.accessToken, { persist: rememberMe });
+      if (payload.tokens.refreshToken) {
+        apiClient.setRefreshToken(payload.tokens.refreshToken, { persist: rememberMe });
       }
-      return res.data;
+      return payload;
     }
-    throw new Error(res?.message || 'Failed to authenticate via SSO');
+    throw new Error(res?.message || 'Unable to sign in. Please verify your credentials.');
+  },
+
+  /**
+   * Validates the current independent web session (HTTP-only cookie or token).
+   */
+  async getSession() {
+    const res = await apiClient.get('/auth/org/session');
+    return res?.data || null;
+  },
+
+  /**
+   * Refreshes the independent web session.
+   */
+  async refreshSession() {
+    const refreshToken = apiClient.getRefreshToken();
+    const res = await apiClient.post(
+      '/auth/org/refresh',
+      refreshToken ? { refreshToken } : {}
+    );
+    const payload = res?.data;
+    if (payload?.tokens?.accessToken) {
+      const persist = Boolean(localStorage.getItem('knotnex_refresh_token') || localStorage.getItem('knotnex_token'));
+      apiClient.setToken(payload.tokens.accessToken, { persist });
+      if (payload.tokens.refreshToken) {
+        apiClient.setRefreshToken(payload.tokens.refreshToken, { persist });
+      }
+    }
+    return payload || null;
+  },
+
+  /**
+   * Forgot Password Step 1: Request 4-digit OTP.
+   */
+  async forgotPassword(email) {
+    return apiClient.post('/auth/forgot-password', { email });
+  },
+
+  /**
+   * Forgot Password Step 2: Verify 4-digit OTP.
+   */
+  async verifyForgotOtp(email, otp) {
+    return apiClient.post('/auth/verify-forgot-otp', { email, otp });
+  },
+
+  /**
+   * Forgot Password Step 3: Reset password with reset token.
+   */
+  async resetPassword(resetToken, newPassword) {
+    return apiClient.post('/auth/reset-password', { resetToken, newPassword });
   },
 
   /**
@@ -76,13 +131,27 @@ export const authApi = {
   },
 
   /**
-   * Clears the current session.
+   * Revokes server-side session, clears HTTP-only cookies, and clears local storage.
    */
-  logout() {
+  async logout() {
+    const refreshToken = apiClient.getRefreshToken();
+    try {
+      await apiClient.post('/auth/org/logout', refreshToken ? { refreshToken } : {});
+    } catch (_) {
+      // Always clear client session state even if network call fails
+    }
     apiClient.setToken(null);
-    localStorage.removeItem('knotnex_token');
-    localStorage.removeItem('knotnex_user');
-    localStorage.removeItem('knotnex_org');
+    apiClient.setRefreshToken(null);
+    try {
+      localStorage.removeItem('knotnex_token');
+      localStorage.removeItem('knotnex_refresh_token');
+      localStorage.removeItem('knotnex_user');
+      localStorage.removeItem('knotnex_org');
+      sessionStorage.removeItem('knotnex_token');
+      sessionStorage.removeItem('knotnex_refresh_token');
+      sessionStorage.removeItem('knotnex_user');
+      sessionStorage.removeItem('knotnex_org');
+    } catch (_) {}
   },
 };
 

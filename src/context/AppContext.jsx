@@ -209,69 +209,35 @@ export function AppProvider({ children }) {
   const [toasts, setToasts] = useState([]);
   const toastTimerRef = useRef(null);
 
-  const isLocalhost =
-    typeof window !== 'undefined' &&
-    (window.location.hostname === 'localhost' ||
-      window.location.hostname === '127.0.0.1' ||
-      window.location.hostname.startsWith('192.168.') ||
-      window.location.hostname.startsWith('10.'));
-
-  // Auth State
-  const [ssoError, setSsoError] = useState(null);
+  // Auth State (Independent Web Session)
+  const [authError, setAuthError] = useState(null);
   const [currentUser, setCurrentUser] = useState(() => {
     try {
-      const u = localStorage.getItem('knotnex_user');
+      const u = sessionStorage.getItem('knotnex_user') || localStorage.getItem('knotnex_user');
       return u ? JSON.parse(u) : null;
     } catch {
       return null;
     }
   });
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
 
-  const [isLoggedIn, setIsLoggedIn] = useState(() => {
+  const persistSessionData = (user, org, rememberMe = true) => {
     try {
-      if (typeof window !== 'undefined') {
-        const search = window.location.search || '';
-        const params = new URLSearchParams(search);
-        const code = params.get('code');
-        const origin = params.get('origin');
-        const client = params.get('client');
-        const authToken = params.get('auth_token') || params.get('token');
-        const orgId = params.get('orgId') || params.get('org_id');
-
-        if (origin === 'knotnex_app' || client === 'flutter_mobile' || Boolean(authToken) || Boolean(code)) {
-          try {
-            sessionStorage.setItem('knotnex_enclave_authenticated', 'true');
-            localStorage.setItem('knotnex_enclave_authenticated', 'true');
-            if (authToken) {
-              localStorage.setItem('knotnex_token', authToken);
-            }
-            if (orgId) {
-              localStorage.setItem('knotnex_target_org_id', orgId);
-            }
-          } catch (_) {}
-          return true;
-        }
-
-        const isEnclaveAuth =
-          sessionStorage.getItem('knotnex_enclave_authenticated') === 'true' ||
-          localStorage.getItem('knotnex_enclave_authenticated') === 'true';
-
-        const token = localStorage.getItem('knotnex_token');
-        if (isEnclaveAuth || token) return true;
+      const userJson = JSON.stringify(user || null);
+      const orgJson = JSON.stringify(org || null);
+      sessionStorage.setItem('knotnex_user', userJson);
+      sessionStorage.setItem('knotnex_org', orgJson);
+      if (rememberMe) {
+        localStorage.setItem('knotnex_user', userJson);
+        localStorage.setItem('knotnex_org', orgJson);
+      } else {
+        localStorage.removeItem('knotnex_user');
+        localStorage.removeItem('knotnex_org');
       }
-      return isLocalhost;
-    } catch {
-      return isLocalhost;
-    }
-  });
-
-  const devBypass = () => {
-    setIsLoggedIn(true);
-    setSsoError(null);
+    } catch (_) {}
   };
 
-  const logout = () => {
-    authApi.logout();
+  const clearClientSession = () => {
     setIsLoggedIn(false);
     setCurrentUser(null);
     setOrgProfile(null);
@@ -283,12 +249,41 @@ export function AppProvider({ children }) {
     setCampaigns([]);
     setAchievements([]);
     setContentPosts([]);
+    setApplications([]);
+    setSchemeApplications([]);
+    setTopNotifications([]);
     try {
       localStorage.removeItem('knotnex_token');
+      localStorage.removeItem('knotnex_refresh_token');
       localStorage.removeItem('knotnex_user');
       localStorage.removeItem('knotnex_org');
-      sessionStorage.clear();
+      sessionStorage.removeItem('knotnex_token');
+      sessionStorage.removeItem('knotnex_refresh_token');
+      sessionStorage.removeItem('knotnex_user');
+      sessionStorage.removeItem('knotnex_org');
     } catch (_) {}
+  };
+
+  const loginOrganization = async ({ identifier, password, rememberMe = true }) => {
+    setAuthError(null);
+    const data = await authApi.login({ identifier, password, rememberMe });
+    if (data.user) {
+      setCurrentUser(data.user);
+    }
+    if (data.organization) {
+      setOrgProfile(data.organization);
+    }
+    persistSessionData(data.user, data.organization, rememberMe);
+    setIsLoggedIn(true);
+    await loadBackendData(data.organization?.id);
+    showToast(`Welcome back, ${data.organization?.name || data.user?.fullName || 'Organization'}!`, 'success');
+    return data;
+  };
+
+  const logout = async () => {
+    await authApi.logout();
+    clearClientSession();
+    setActiveView('dashboard');
     showToast('Logged out successfully');
   };
 
@@ -305,14 +300,10 @@ export function AppProvider({ children }) {
   const [contentPosts, setContentPosts] = useState([]);
   const [orgProfile, setOrgProfile] = useState(() => {
     try {
-      const stored = localStorage.getItem('knotnex_org');
-      const parsed = stored ? JSON.parse(stored) : defaultOrgProfile;
-      if (parsed && (!parsed.id || parsed.id === '')) {
-        parsed.id = '20000000-0000-0000-0000-000000000001';
-      }
-      return parsed;
+      const stored = sessionStorage.getItem('knotnex_org') || localStorage.getItem('knotnex_org');
+      return stored ? JSON.parse(stored) : null;
     } catch {
-      return defaultOrgProfile;
+      return null;
     }
   });
   const [knowledgeCategories] = useState(defaultKnowledgeCategories);
@@ -549,167 +540,59 @@ export function AppProvider({ children }) {
     }
   };
 
-  // SSO Verification & Initial Backend Data Sync
+  // Independent Web Session Restoration & Backend Data Sync
   useEffect(() => {
     let isMounted = true;
 
-    const handleSsoAndData = async () => {
+    const handleSessionExpired = () => {
+      if (!isMounted) return;
+      clearClientSession();
+      setAuthError('Your session has expired. Please sign in again.');
+    };
+
+    window.addEventListener('knotnex:org-session-expired', handleSessionExpired);
+
+    const restoreSession = async () => {
       try {
-        const urlParams = new URLSearchParams(window.location.search);
-        const code = urlParams.get('code');
-        const authToken = urlParams.get('auth_token') || urlParams.get('token');
-        const origin = urlParams.get('origin');
-        const client = urlParams.get('client');
-        const orgIdParam =
-          urlParams.get('orgId') ||
-          urlParams.get('org_id') ||
-          (typeof window !== 'undefined' ? localStorage.getItem('knotnex_target_org_id') : null);
-
-        const isMobileLaunch =
-          origin === 'knotnex_app' ||
-          client === 'flutter_mobile' ||
-          Boolean(authToken) ||
-          Boolean(code) ||
-          (typeof window !== 'undefined' &&
-            (sessionStorage.getItem('knotnex_enclave_authenticated') === 'true' ||
-              localStorage.getItem('knotnex_enclave_authenticated') === 'true'));
-
-        if (isMobileLaunch) {
-          try {
-            sessionStorage.setItem('knotnex_enclave_authenticated', 'true');
-            localStorage.setItem('knotnex_enclave_authenticated', 'true');
-            if (authToken) {
-              localStorage.setItem('knotnex_token', authToken);
-            }
-            if (orgIdParam) {
-              localStorage.setItem('knotnex_target_org_id', orgIdParam);
-            }
-          } catch (_) {}
-        }
-
-        if (code) {
-          try {
-            const data = await authApi.verifySsoCode(code);
-            if (isMounted) {
-              setIsLoggedIn(true);
-              setSsoError(null);
-              if (data.user) {
-                setCurrentUser(data.user);
-                localStorage.setItem('knotnex_user', JSON.stringify(data.user));
-              }
-              if (data.organization) {
-                setOrgProfile(prev => ({
-                  ...prev,
-                  ...data.organization,
-                  name: data.organization.name || prev.name,
-                  about: data.organization.about || prev.about,
-                }));
-                localStorage.setItem('knotnex_org', JSON.stringify(data.organization));
-              }
-              const cleanUrl = window.location.pathname + window.location.hash;
-              window.history.replaceState({}, document.title, cleanUrl);
-              showToast('✅ Authenticated via KnotNex Mobile Enclave', 'success');
-            }
-          } catch (err) {
-            console.error('[AppContext] SSO verification error:', err);
-            if (isMounted) {
-              setSsoError(err.message || 'SSO verification failed');
-              if (!isLocalhost && !isMobileLaunch) {
-                setIsLoggedIn(false);
-                apiClient.setToken(null);
-              }
-            }
-          }
-        } else if (authToken) {
-          // Direct secure mobile app token handoff from KnotNex Flutter app
-          if (isMounted) {
-            apiClient.setToken(authToken);
+        let sessionData = null;
+        try {
+          sessionData = await authApi.getSession();
+        } catch (err) {
+          if (err.status === 401) {
             try {
-              localStorage.setItem('knotnex_token', authToken);
-            } catch (_) {}
-            setIsLoggedIn(true);
-            setSsoError(null);
-
-            const cleanUrl = window.location.pathname + window.location.hash;
-            window.history.replaceState({}, document.title, cleanUrl);
-            showToast('✅ Authenticated via KnotNex Mobile App', 'success');
-          }
-
-          try {
-            const profileRes = await apiClient.get('/users/profile');
-            if (profileRes && profileRes.data && isMounted) {
-              setCurrentUser(profileRes.data);
-              try {
-                localStorage.setItem('knotnex_user', JSON.stringify(profileRes.data));
-              } catch (_) {}
+              sessionData = await authApi.refreshSession();
+            } catch (_) {
+              sessionData = null;
             }
-          } catch (_) {}
-        } else if (isMobileLaunch) {
-          // In-App browser opened from KnotNex Flutter app
+          } else if (err.status === 403 && isMounted) {
+            setAuthError(err.message);
+          }
+        }
+
+        if (!isMounted) return;
+
+        if (sessionData && sessionData.user && sessionData.organization) {
+          setCurrentUser(sessionData.user);
+          setOrgProfile(sessionData.organization);
+          const persist = Boolean(
+            localStorage.getItem('knotnex_token') ||
+              localStorage.getItem('knotnex_refresh_token')
+          );
+          persistSessionData(sessionData.user, sessionData.organization, persist);
+          setIsLoggedIn(true);
+          setAuthError(null);
+          await loadBackendData(sessionData.organization.id);
+        } else {
+          await authApi.logout().catch(() => {});
           if (isMounted) {
-            setIsLoggedIn(true);
-            setSsoError(null);
-            const cleanUrl = window.location.pathname + window.location.hash;
-            window.history.replaceState({}, document.title, cleanUrl);
-            showToast('✅ Connected via KnotNex App', 'success');
-          }
-        } else if (!isLocalhost && !isMobileLaunch) {
-          // Standalone browser access without mobile app handoff:
-          // Check if an existing stored session is still valid with the backend
-          const existingToken = apiClient.getToken();
-          if (existingToken) {
-            try {
-              const profileRes = await apiClient.get('/users/profile');
-              if (profileRes && profileRes.data) {
-                if (isMounted) {
-                  setIsLoggedIn(true);
-                  if (profileRes.data) setCurrentUser(profileRes.data);
-                }
-              } else {
-                if (isMounted) {
-                  setIsLoggedIn(false);
-                  apiClient.setToken(null);
-                }
-              }
-            } catch {
-              if (isMounted) {
-                setIsLoggedIn(false);
-                apiClient.setToken(null);
-              }
-            }
-          } else {
-            if (isMounted) {
-              setIsLoggedIn(false);
-            }
+            clearClientSession();
           }
         }
-
-        let activeOrg = orgProfile;
-        if (orgIdParam && (!activeOrg || activeOrg.id !== orgIdParam)) {
-          try {
-            const fetchedOrg = await apiClient.get(`/organizations/${orgIdParam}`);
-            const orgData = fetchedOrg?.data || fetchedOrg;
-            if (orgData && orgData.id) {
-              activeOrg = orgData;
-              if (isMounted) {
-                setOrgProfile(activeOrg);
-                localStorage.setItem('knotnex_org', JSON.stringify(activeOrg));
-              }
-            }
-          } catch (_) {}
-        }
-
-        if (!activeOrg || !activeOrg.id) {
-          activeOrg = await organizationsApi.getMyOrganization();
-          if (activeOrg && activeOrg.id && isMounted) {
-            setOrgProfile(activeOrg);
-            localStorage.setItem('knotnex_org', JSON.stringify(activeOrg));
-          }
-        }
-
-        await loadBackendData(activeOrg?.id);
       } catch (err) {
-        console.warn('[AppContext] Initial load error:', err);
+        console.warn('[AppContext] Session restore error:', err);
+        if (isMounted) {
+          clearClientSession();
+        }
       } finally {
         if (isMounted) {
           setIsInitialLoading(false);
@@ -718,10 +601,11 @@ export function AppProvider({ children }) {
       }
     };
 
-    handleSsoAndData();
+    restoreSession();
 
     return () => {
       isMounted = false;
+      window.removeEventListener('knotnex:org-session-expired', handleSessionExpired);
     };
   }, []);
 
@@ -1473,13 +1357,14 @@ export function AppProvider({ children }) {
     isDarkMode,
     setIsDarkMode,
     toggleDarkMode,
-    // Auth & SSO
+    // Auth
     isLoggedIn,
     setIsLoggedIn,
+    loginOrganization,
     logout,
-    ssoError,
+    authError,
+    setAuthError,
     currentUser,
-    devBypass,
     loadBackendData,
   };
 

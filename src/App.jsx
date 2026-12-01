@@ -5,10 +5,10 @@ import { AppProvider, useApp } from './context/AppContext';
 import Sidebar from './components/layout/Sidebar';
 import Header from './components/layout/Header';
 import ToastContainer from './components/common/ToastContainer';
-import LoginModal from './components/common/LoginModal';
 import ModalManager from './components/modals/ModalManager';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import { ViewSkeleton, SidebarSkeleton, HeaderSkeleton } from './components/skeletons';
+import OrgLoginScreen from './components/common/OrgLoginScreen';
 
 // Views
 import DashboardView from './views/DashboardView';
@@ -32,10 +32,9 @@ import HelpCenterView from './views/HelpCenterView';
 import SettingsView from './views/SettingsView';
 import NotificationsView from './views/NotificationsView';
 import MessagesView from './views/MessagesView';
-import FirewallGate from './components/common/FirewallGate';
 
 function AppContent() {
-  const { activeView, isSidebarCollapsed, isLoading, isInitialLoading, navigateTo, isLoggedIn, ssoError, devBypass } = useApp();
+  const { activeView, isSidebarCollapsed, isLoading, isInitialLoading, navigateTo, isLoggedIn } = useApp();
 
   useEffect(() => {
     const resetScroll = () => {
@@ -81,7 +80,12 @@ function AppContent() {
   }
 
   if (!isLoggedIn) {
-    return <FirewallGate onBypassDev={devBypass} ssoError={ssoError} />;
+    return (
+      <>
+        <OrgLoginScreen />
+        <ToastContainer />
+      </>
+    );
   }
 
   const renderActiveView = () => {
@@ -150,7 +154,6 @@ function AppContent() {
 
       <ModalManager />
       <ToastContainer />
-      <LoginModal />
     </div>
   );
 }
