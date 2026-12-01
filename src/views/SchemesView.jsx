@@ -87,6 +87,16 @@ export default function SchemesView() {
     return st === 'approved' || st === 'disbursed';
   }).length;
 
+  const totalGrantPool = schemes.reduce((sum, s) => {
+    const raw = s.funding_amount ?? s.fundingAmount ?? 0;
+    const num = Number(raw);
+    return sum + (Number.isFinite(num) ? num : 0);
+  }, 0);
+
+  const approvalRate = schemeApplications.length > 0
+    ? Math.round((approvedCount / schemeApplications.length) * 1000) / 10
+    : 0;
+
   const filteredSchemes = schemes.filter(s => {
     if (schemeFilter === 'active' && s.status !== 'active') return false;
     if (schemeFilter === 'completed' && s.status === 'active') return false;
@@ -199,13 +209,13 @@ export default function SchemesView() {
               <span style={{ fontSize: '19px', fontWeight: 700, lineHeight: 1 }}>₹</span>
             </div>
             <span className="badge-trend-pos">
-              <span>₹85L Disbursed</span>
+              <span>{approvedCount} Approved</span>
             </span>
           </div>
           <div className="module-stat-info">
             <span className="module-stat-label">Total Grant Pool (INR)</span>
             <div className="module-stat-value-row">
-              <span className="module-stat-value" id="schemesMetricFunding">₹4,20,00,000</span>
+              <span className="module-stat-value" id="schemesMetricFunding">₹{totalGrantPool.toLocaleString('en-IN')}</span>
             </div>
             <div className="module-stat-subtext">Direct beneficiary transfer pool</div>
           </div>
@@ -220,7 +230,7 @@ export default function SchemesView() {
               </svg>
             </div>
             <span className="badge-trend-pos" style={{ background: '#F0FDF4', color: '#16A34A' }}>
-              <span>+22.5% MoM</span>
+              <span>{pendingCount} Pending</span>
             </span>
           </div>
           <div className="module-stat-info">
@@ -242,13 +252,13 @@ export default function SchemesView() {
               </svg>
             </div>
             <span className="badge-trend-pos">
-              <span>91.4%</span>
+              <span>{approvalRate}%</span>
             </span>
           </div>
           <div className="module-stat-info">
             <span className="module-stat-label">Avg. Verification Rate</span>
             <div className="module-stat-value-row">
-              <span className="module-stat-value" id="schemesMetricApprovalRate">91.4%</span>
+              <span className="module-stat-value" id="schemesMetricApprovalRate">{approvalRate}%</span>
               <span className="module-stat-unit">Passed</span>
             </div>
             <div className="module-stat-subtext">Document compliance verified</div>

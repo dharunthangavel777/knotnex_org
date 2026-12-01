@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import apiClient from '../api/apiClient';
 
@@ -6,13 +6,18 @@ export default function OrgProfileView() {
   const { orgProfile, updateOrgProfile, setOrgProfile, logout, showToast } = useApp();
 
   const [formData, setFormData] = useState({
-    ...orgProfile,
-    gallery: orgProfile?.gallery || [
-      'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=600&q=80',
-      'https://images.unsplash.com/photo-1497215728101-856f4ea42174?auto=format&fit=crop&w=600&q=80',
-      'https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=600&q=80'
-    ]
+    ...(orgProfile || {}),
+    gallery: Array.isArray(orgProfile?.gallery) ? orgProfile.gallery : [],
   });
+
+  useEffect(() => {
+    if (orgProfile) {
+      setFormData({
+        ...orgProfile,
+        gallery: Array.isArray(orgProfile.gallery) ? orgProfile.gallery : [],
+      });
+    }
+  }, [orgProfile]);
 
   const [uploadUrlInput, setUploadUrlInput] = useState('');
   const [isUploading, setIsUploading] = useState(false);
@@ -66,12 +71,10 @@ export default function OrgProfileView() {
         const remoteUrl = await apiClient.uploadFile(file, 'gallery');
         if (remoteUrl) {
           uploadedUrls.push(remoteUrl);
-        } else {
-          uploadedUrls.push(URL.createObjectURL(file));
         }
       } catch (uploadErr) {
-        console.warn('[OrgProfileView] Upload notice, using fallback:', uploadErr.message);
-        uploadedUrls.push(URL.createObjectURL(file));
+        console.warn('[OrgProfileView] Upload failed:', uploadErr.message);
+        showToast(uploadErr.message || 'Failed to upload image to Cloud Storage', 'error');
       }
     }
 

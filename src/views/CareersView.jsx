@@ -84,6 +84,14 @@ export default function CareersView() {
   const pendingJobsCount = jobs.filter(j => j.status === 'pending_verification' || j.status === 'pending').length;
   const completedJobsCount = jobs.filter(j => j.status === 'closed' || j.status === 'completed').length;
   const totalAppsCount = applications.length;
+  const shortlistedAppsCount = applications.filter(a => {
+    const st = (a.stage || a.status || '').toLowerCase();
+    return st === 'shortlisted' || st === 'interview' || st === 'offered';
+  }).length;
+  const hiredAppsCount = applications.filter(a => {
+    const st = (a.stage || a.status || '').toLowerCase();
+    return st === 'hired' || st === 'accepted';
+  }).length;
 
   const filteredJobs = jobs.filter(j => {
     if (jobFilter === 'active' && j.status !== 'active' && j.status !== 'open') return false;
@@ -168,7 +176,7 @@ export default function CareersView() {
               </svg>
             </div>
             <span className="badge-trend-pos">
-              <span>+18.4%</span>
+              <span>{jobs.length} Listed</span>
             </span>
           </div>
           <div className="module-stat-info">
@@ -177,7 +185,7 @@ export default function CareersView() {
               <span className="module-stat-value" id="careersMetricApplications">{totalAppsCount}</span>
               <span className="module-stat-unit">Candidates</span>
             </div>
-            <div className="module-stat-subtext">Filtered with verified portfolio links</div>
+            <div className="module-stat-subtext">Submitted across open roles</div>
           </div>
         </div>
 
@@ -196,14 +204,14 @@ export default function CareersView() {
           <div className="module-stat-info">
             <span className="module-stat-label">Shortlisted Candidates</span>
             <div className="module-stat-value-row">
-              <span className="module-stat-value" id="careersMetricShortlisted">18</span>
+              <span className="module-stat-value" id="careersMetricShortlisted">{shortlistedAppsCount}</span>
               <span className="module-stat-unit">Interviews</span>
             </div>
             <div className="module-stat-subtext">Technical &amp; culture rounds active</div>
           </div>
         </div>
 
-        <div className="module-stat-card" id="cardCareersTimeToHire" title="Average recruitment cycle">
+        <div className="module-stat-card" id="cardCareersTimeToHire" title="Hired and pending review">
           <div className="module-stat-card-top">
             <div className="module-stat-icon-wrap amber">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -212,16 +220,16 @@ export default function CareersView() {
               </svg>
             </div>
             <span className="badge-trend-pos" style={{ background: 'rgba(247,144,9,0.1)', color: '#B54708' }}>
-              <span>Fast Track</span>
+              <span>{pendingJobsCount} Pending</span>
             </span>
           </div>
           <div className="module-stat-info">
-            <span className="module-stat-label">Avg. Time-to-Hire</span>
+            <span className="module-stat-label">Hired Candidates</span>
             <div className="module-stat-value-row">
-              <span className="module-stat-value" id="careersMetricTimeToHire">14</span>
-              <span className="module-stat-unit">Days</span>
+              <span className="module-stat-value" id="careersMetricTimeToHire">{hiredAppsCount}</span>
+              <span className="module-stat-unit">Hired</span>
             </div>
-            <div className="module-stat-subtext">From application to final offer letter</div>
+            <div className="module-stat-subtext">Completed hiring pipeline</div>
           </div>
         </div>
       </div>

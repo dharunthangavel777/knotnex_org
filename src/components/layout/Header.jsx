@@ -17,7 +17,7 @@ export default function Header() {
     clearAllNotifs,
     isMobileSidebarOpen,
     setIsMobileSidebarOpen,
-    accountSettings,
+    currentUser,
     orgProfile
   } = useApp();
 
@@ -90,7 +90,7 @@ export default function Header() {
           </button>
         </div>
 
-        {/* User Profile Badge: Purple circle avatar with "R", Name, Email & Chevron */}
+        {/* User Profile Badge */}
         <div
           className="appbar-profile-badge"
           id="headerUserProfile"
@@ -98,11 +98,15 @@ export default function Header() {
           title="Organization Profile"
         >
           <div className="appbar-avatar-circle">
-            {(accountSettings?.displayName || orgProfile?.name || 'A').charAt(0).toUpperCase()}
+            {(orgProfile?.name || currentUser?.fullName || currentUser?.full_name || 'O').charAt(0).toUpperCase()}
           </div>
           <div className="appbar-profile-details">
-            <span className="appbar-profile-name">{accountSettings?.displayName || orgProfile?.name || 'Organization Admin'}</span>
-            <span className="appbar-profile-email">{accountSettings?.email || orgProfile?.contact_email || 'admin@knotnex.com'}</span>
+            <span className="appbar-profile-name">
+              {orgProfile?.name || currentUser?.fullName || currentUser?.full_name || 'Organization'}
+            </span>
+            <span className="appbar-profile-email">
+              {currentUser?.email || orgProfile?.contact_email || ''}
+            </span>
           </div>
           <svg className="appbar-profile-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
             <polyline points="6 9 12 15 18 9" />

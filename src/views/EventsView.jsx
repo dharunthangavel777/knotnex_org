@@ -7,6 +7,8 @@ import SearchBar from '../components/common/SearchBar';
 export default function EventsView() {
   const {
     events,
+    registrations,
+    tickets,
     navigateTo,
     selectEvent,
     showToast,
@@ -64,10 +66,17 @@ export default function EventsView() {
     return isNaN(num) ? 0 : num;
   };
 
-  // Compute KPI totals
+  // Compute real KPI totals from backend records
   const totalRegistered = events.reduce((sum, e) => sum + (Number(e.registered) || 0), 0);
-  const totalCapacity = events.reduce((sum, e) => sum + (Number(e.capacity) || 0), 0);
   const totalRevenue = events.reduce((sum, e) => sum + ((Number(e.registered) || 0) * parseTicketPrice(e.ticketPrice)), 0);
+  const publishedEventsCount = events.filter(e => ['published', 'upcoming', 'ongoing'].includes((e.status || '').toLowerCase())).length;
+  const paidEventsCount = events.filter(e => parseTicketPrice(e.ticketPrice) > 0).length;
+  const totalTicketsCount = (tickets || []).length;
+  const inReviewTicketsCount = (tickets || []).filter(t => ['open', 'pending', 'in_review', 'in_progress'].includes((t.status || '').toLowerCase())).length;
+  const checkedInCount = (registrations || []).filter(r => r.checkedIn || r.checked_in_at || r.status === 'attended' || r.status === 'used').length;
+  const checkInRate = (registrations || []).length > 0
+    ? Math.round((checkedInCount / registrations.length) * 1000) / 10
+    : 0;
 
   const filteredEvents = events.filter(e => {
     if (filter === 'pending_verification' && (e.status !== 'pending_verification' && e.status !== 'pending')) return false;
@@ -124,8 +133,7 @@ export default function EventsView() {
               </svg>
             </div>
             <span className="badge-trend-pos">
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="18 15 12 9 6 15" /></svg>
-              <span>+14.8%</span>
+              <span>{publishedEventsCount} Published</span>
             </span>
           </div>
           <div className="module-stat-info">
@@ -134,7 +142,7 @@ export default function EventsView() {
               <span className="module-stat-value" id="evMetricTotalRegistrations">{totalRegistered.toLocaleString()}</span>
               <span className="module-stat-unit">Attendees</span>
             </div>
-            <div className="module-stat-subtext">Across {events.length} active organizational stages</div>
+            <div className="module-stat-subtext">Across {events.length} organizational events</div>
           </div>
         </div>
 
@@ -144,8 +152,7 @@ export default function EventsView() {
               <span style={{ fontSize: '19px', fontWeight: 700, lineHeight: 1 }}>₹</span>
             </div>
             <span className="badge-trend-pos">
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="18 15 12 9 6 15"></polyline></svg>
-              <span>+8.6%</span>
+              <span>{paidEventsCount} Paid</span>
             </span>
           </div>
           <div className="module-stat-info">
@@ -153,7 +160,7 @@ export default function EventsView() {
             <div className="module-stat-value-row">
               <span className="module-stat-value" id="evMetricTotalRevenue">₹{totalRevenue.toLocaleString('en-IN')}</span>
             </div>
-            <div className="module-stat-subtext">Pass sales, sponsor booths &amp; tickets</div>
+            <div className="module-stat-subtext">Pass sales &amp; ticket bookings</div>
           </div>
         </div>
 
@@ -167,16 +174,16 @@ export default function EventsView() {
               </svg>
             </div>
             <span className="badge-trend-pos" style={{ background: 'rgba(99, 54, 235, 0.08)', color: '#6336EB' }}>
-              <span>24 In Review</span>
+              <span>{inReviewTicketsCount} Open</span>
             </span>
           </div>
           <div className="module-stat-info">
             <span className="module-stat-label">Tickets Raised by Users</span>
             <div className="module-stat-value-row">
-              <span className="module-stat-value" id="evMetricTicketsRaised">142</span>
+              <span className="module-stat-value" id="evMetricTicketsRaised">{totalTicketsCount}</span>
               <span className="module-stat-unit">Inquiries</span>
             </div>
-            <div className="module-stat-subtext">Gate entry queries &amp; VIP seat bookings</div>
+            <div className="module-stat-subtext">Gate entry queries &amp; support tickets</div>
           </div>
         </div>
 
@@ -189,14 +196,13 @@ export default function EventsView() {
               </svg>
             </div>
             <span className="badge-trend-pos">
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="18 15 12 9 6 15" /></svg>
-              <span>94.2%</span>
+              <span>{checkedInCount} Checked In</span>
             </span>
           </div>
           <div className="module-stat-info">
             <span className="module-stat-label">Avg. Check-In Turnout</span>
             <div className="module-stat-value-row">
-              <span className="module-stat-value" id="evMetricCheckInRate">94.2%</span>
+              <span className="module-stat-value" id="evMetricCheckInRate">{checkInRate}%</span>
               <span className="module-stat-unit">Rate</span>
             </div>
             <div className="module-stat-subtext">Real-time QR pass scanner verified</div>

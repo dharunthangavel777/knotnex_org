@@ -116,28 +116,7 @@ export const normalizeRegistration = (r, idx = 0) => ({
   tier: r.is_free ? 'Free Pass' : 'Standard Entry',
 });
 
-const defaultOrgProfile = {
-  id: '20000000-0000-0000-0000-000000000001',
-  name: 'KnotNex Organization',
-  slug: 'knotnex-org',
-  type: 'NGO',
-  about: '',
-  mission: '',
-  vision: '',
-  services: [],
-  contact_email: '',
-  contact_phone: '',
-  website: '',
-  is_verified: true,
-  followers_count: 0
-};
-
-const defaultKnowledgeCategories = [
-  { id: 'cat-1', name: 'Event Ticketing & Badges', count: 4 },
-  { id: 'cat-2', name: 'Opportunity Posting & Pipeline', count: 3 },
-  { id: 'cat-3', name: 'Grant Application Reviews', count: 2 },
-  { id: 'cat-4', name: 'Gate Scanner & Check-in', count: 5 },
-];
+const defaultKnowledgeCategories = [];
 
 export const AppContext = createContext(null);
 
@@ -273,6 +252,13 @@ export function AppProvider({ children }) {
     if (data.organization) {
       setOrgProfile(data.organization);
     }
+    setAccountSettings({
+      displayName: data.user?.fullName || data.user?.full_name || data.organization?.name || '',
+      email: data.user?.email || data.organization?.contact_email || '',
+      phone: data.user?.phone || data.organization?.contact_phone || '',
+      orgName: data.organization?.name || '',
+      plan: data.organization?.is_verified ? 'Verified Organization' : 'Pending Verification',
+    });
     persistSessionData(data.user, data.organization, rememberMe);
     setIsLoggedIn(true);
     await loadBackendData(data.organization?.id);
@@ -309,22 +295,14 @@ export function AppProvider({ children }) {
   const [knowledgeCategories] = useState(defaultKnowledgeCategories);
   const [helpArticles] = useState([]);
 
-  // Account Settings (Display Name, Email, Phone, Organization Name, Subscription)
-  const [accountSettings, setAccountSettings] = useState(() => {
-    try {
-      const stored = localStorage.getItem('knotnex_account_settings');
-      if (stored) return JSON.parse(stored);
-    } catch (e) {
-      console.error(e);
-    }
-    return {
-      displayName: 'Ravi Prasanth',
-      email: 'ravi@knotnex.com',
-      phone: '+91 98765 43210',
-      orgName: 'Knotbox Technologies Foundation',
-      plan: 'Enterprise — Active Tier'
-    };
-  });
+  // Account Settings (Derived from real authenticated user & organization profile)
+  const [accountSettings, setAccountSettings] = useState(() => ({
+    displayName: '',
+    email: '',
+    phone: '',
+    orgName: '',
+    plan: 'Verified Organization',
+  }));
 
   const updateAccountSettings = (newSettings) => {
     setAccountSettings(prev => {
@@ -346,19 +324,7 @@ export function AppProvider({ children }) {
     } catch (e) {
       console.error(e);
     }
-    return [
-      {
-        id: 'SUP-9281',
-        createdAt: '12 Oct 2026, 14:30',
-        name: 'Ravi Prasanth',
-        email: 'ravi@knotnex.com',
-        category: 'Event Management & Ticketing',
-        subject: 'How do I generate attendee QR badges in bulk?',
-        message: 'We have 450 registered delegates for our upcoming Tech Summit. Can we export and trigger automatic QR badge generation directly to attendee WhatsApp/Email in batch mode?',
-        status: 'Resolved',
-        priority: 'Medium'
-      }
-    ];
+    return [];
   });
 
   const addSupportQuery = (query) => {
@@ -422,6 +388,7 @@ export function AppProvider({ children }) {
         backendCampaigns,
         backendAchievements,
         backendSchemeApps,
+        backendJobApps,
         backendContent,
       ] = await Promise.allSettled([
         targetOrgId ? eventsApi.getOrgEvents(targetOrgId) : Promise.resolve([]),
@@ -433,6 +400,7 @@ export function AppProvider({ children }) {
         targetOrgId ? organizationsApi.getCampaigns(targetOrgId) : Promise.resolve([]),
         targetOrgId ? organizationsApi.getAchievements(targetOrgId) : Promise.resolve([]),
         targetOrgId ? schemesApi.getOrgSchemeApplications(targetOrgId) : Promise.resolve([]),
+        targetOrgId ? jobsApi.getOrgJobApplications(targetOrgId) : Promise.resolve([]),
         targetOrgId ? organizationsApi.getContentPosts(targetOrgId) : Promise.resolve([]),
       ]);
 
@@ -529,6 +497,13 @@ export function AppProvider({ children }) {
         })));
       }
 
+      if (backendJobApps.status === 'fulfilled') {
+        const jAppList = Array.isArray(backendJobApps.value) ? backendJobApps.value : (backendJobApps.value?.items || []);
+        setApplications(jAppList);
+      } else {
+        setApplications([]);
+      }
+
       if (backendContent.status === 'fulfilled') {
         const postList = Array.isArray(backendContent.value) ? backendContent.value : (backendContent.value?.items || []);
         if (postList.length > 0) {
@@ -574,6 +549,13 @@ export function AppProvider({ children }) {
         if (sessionData && sessionData.user && sessionData.organization) {
           setCurrentUser(sessionData.user);
           setOrgProfile(sessionData.organization);
+          setAccountSettings({
+            displayName: sessionData.user.fullName || sessionData.user.full_name || sessionData.organization.name || '',
+            email: sessionData.user.email || sessionData.organization.contact_email || '',
+            phone: sessionData.user.phone || sessionData.organization.contact_phone || '',
+            orgName: sessionData.organization.name || '',
+            plan: sessionData.organization.is_verified ? 'Verified Organization' : 'Pending Verification',
+          });
           const persist = Boolean(
             localStorage.getItem('knotnex_token') ||
               localStorage.getItem('knotnex_refresh_token')

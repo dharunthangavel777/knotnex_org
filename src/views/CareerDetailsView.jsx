@@ -287,7 +287,7 @@ export default function CareerDetailsView() {
                 </div>
 
                 <p className="event-hero-description" id="indJobDesc">
-                  {job.description || "The flagship opening leading end-to-end architecture, technical implementation, and high-impact distributed systems across Knotbox civic intelligence platforms."}
+                  {job.description || "No description provided for this role."}
                 </p>
               </div>
 
@@ -346,7 +346,7 @@ export default function CareerDetailsView() {
             <div className="module-stat-info">
               <span className="module-stat-label">Compensation Range</span>
               <div className="module-stat-value-row">
-                <span className="module-stat-value" id="jobMetricTotalRevenue">{job.salary || '₹28 - 36 LPA'}</span>
+                <span className="module-stat-value" id="jobMetricTotalRevenue">{job.salary || 'Not specified'}</span>
               </div>
               <div className="module-stat-subtext" id="jobSubtextRev">Fixed + performance incentive</div>
             </div>

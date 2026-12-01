@@ -352,8 +352,7 @@ export default function EventDetailsView() {
                 </svg>
               </div>
               <span className="badge-trend-pos">
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="18 15 12 9 6 15"></polyline></svg>
-                <span>+14.8%</span>
+                <span>{pct}% Filled</span>
               </span>
             </div>
             <div className="module-stat-info">
@@ -372,8 +371,7 @@ export default function EventDetailsView() {
                 <span style={{ fontSize: "18px", fontWeight: "700", lineHeight: "1" }}>₹</span>
               </div>
               <span className="badge-trend-pos">
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="18 15 12 9 6 15"></polyline></svg>
-                <span>+8.6%</span>
+                <span>{displayTicketPrice === 'Free' ? 'Free Entry' : 'Paid Pass'}</span>
               </span>
             </div>
             <div className="module-stat-info">
@@ -418,16 +416,16 @@ export default function EventDetailsView() {
                 </svg>
               </div>
               <span className="badge-trend-pos" style={{ background: "rgba(99, 54, 235, 0.08)", color: "#6336EB" }}>
-                <span>In Review</span>
+                <span>Live Passes</span>
               </span>
             </div>
             <div className="module-stat-info">
-              <span className="module-stat-label">Inquiries &amp; Passes</span>
+              <span className="module-stat-label">Active Gate Passes</span>
               <div className="module-stat-value-row">
-                <span className="module-stat-value" id="indMetricTicketsRaised">42</span>
-                <span className="module-stat-unit">Tickets</span>
+                <span className="module-stat-value" id="indMetricTicketsRaised">{activeRegs.length}</span>
+                <span className="module-stat-unit">Passes</span>
               </div>
-              <div className="module-stat-subtext">18 resolved · Gate passes &amp; seats</div>
+              <div className="module-stat-subtext">{checkedInCount} checked in · {Math.max(0, activeRegs.length - checkedInCount)} pending</div>
             </div>
           </div>
         </div>

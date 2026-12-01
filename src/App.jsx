@@ -36,6 +36,17 @@ import MessagesView from './views/MessagesView';
 function AppContent() {
   const { activeView, isSidebarCollapsed, isLoading, isInitialLoading, navigateTo, isLoggedIn } = useApp();
 
+  // Keep URL synchronized with auth state (/login vs /)
+  useEffect(() => {
+    if (isInitialLoading || typeof window === 'undefined') return;
+    const path = window.location.pathname;
+    if (!isLoggedIn && path !== '/' && path !== '/login') {
+      window.history.replaceState({}, '', '/login');
+    } else if (isLoggedIn && path === '/login') {
+      window.history.replaceState({}, '', '/');
+    }
+  }, [isLoggedIn, isInitialLoading]);
+
   useEffect(() => {
     const resetScroll = () => {
       const mainArea = document.getElementById('mainContentArea');

@@ -79,8 +79,8 @@ export default function HelpCenterView() {
 
   // User Fill Form State
   const [userFormData, setUserFormData] = useState({
-    name: accountSettings?.displayName || 'Ravi Prasanth',
-    email: accountSettings?.email || 'ravi@knotnex.com',
+    name: accountSettings?.displayName || '',
+    email: accountSettings?.email || '',
     category: formConfig.categories?.[0] || 'General Question / Inquiry',
     priority: 'medium',
     subject: '',
@@ -230,8 +230,8 @@ export default function HelpCenterView() {
 
   const handleResetUserForm = () => {
     setUserFormData({
-      name: accountSettings?.displayName || 'Ravi Prasanth',
-      email: accountSettings?.email || 'ravi@knotnex.com',
+      name: accountSettings?.displayName || '',
+      email: accountSettings?.email || '',
       category: formConfig.categories?.[0] || 'General Question / Inquiry',
       priority: 'medium',
       subject: '',
@@ -1300,7 +1300,7 @@ export default function HelpCenterView() {
                         name="name"
                         value={userFormData.name}
                         onChange={handleUserInputChange}
-                        placeholder="e.g. Ravi Prasanth"
+                        placeholder="Your full name"
                         required
                       />
                     </div>

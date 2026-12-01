@@ -37,11 +37,11 @@ export default function SettingsView() {
   const [isEditing, setIsEditing] = useState(false);
 
   const [accountFormData, setAccountFormData] = useState({
-    displayName: accountSettings?.displayName || 'Ravi Prasanth',
-    email: accountSettings?.email || 'ravi@knotnex.com',
-    phone: accountSettings?.phone || '+91 98765 43210',
-    orgName: accountSettings?.orgName || 'Knotbox Technologies Foundation',
-    plan: accountSettings?.plan || 'Enterprise — Active Tier'
+    displayName: accountSettings?.displayName || '',
+    email: accountSettings?.email || '',
+    phone: accountSettings?.phone || '',
+    orgName: accountSettings?.orgName || '',
+    plan: accountSettings?.plan || 'Verified Organization'
   });
 
   useEffect(() => {
@@ -306,7 +306,7 @@ export default function SettingsView() {
                           />
                         </div>
                       ) : (
-                        <div className="settings-row-desc">{accountSettings?.displayName || 'Ravi Prasanth'}</div>
+                        <div className="settings-row-desc">{accountSettings?.displayName || 'Not set'}</div>
                       )}
                     </div>
                   </div>
@@ -375,7 +375,7 @@ export default function SettingsView() {
                           />
                         </div>
                       ) : (
-                        <div className="settings-row-desc">{accountSettings?.orgName || 'Knotbox Technologies Foundation'}</div>
+                        <div className="settings-row-desc">{accountSettings?.orgName || 'Not set'}</div>
                       )}
                     </div>
                   </div>
