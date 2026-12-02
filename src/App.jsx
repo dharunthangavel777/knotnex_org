@@ -33,6 +33,8 @@ import HelpCenterView from './views/HelpCenterView';
 import SettingsView from './views/SettingsView';
 import NotificationsView from './views/NotificationsView';
 import MessagesView from './views/MessagesView';
+import NeedsView from './views/NeedsView';
+import CreateNeedView from './views/CreateNeedView';
 
 function AppContent() {
   const { activeView, isSidebarCollapsed, isLoading, isInitialLoading, navigateTo, isLoggedIn } = useApp();
@@ -122,6 +124,10 @@ function AppContent() {
         return <CreateOpportunityView />;
       case 'schemes':
         return <SchemesView />;
+      case 'needs':
+        return <NeedsView />;
+      case 'createNeed':
+        return <CreateNeedView />;
       case 'schemeDetails':
         return <SchemeDetailsView />;
       case 'schemeApplicationDetails':

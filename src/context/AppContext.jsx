@@ -7,6 +7,7 @@ import registrationsApi from '../api/registrationsApi';
 import organizationsApi from '../api/organizationsApi';
 import ticketsApi from '../api/ticketsApi';
 import notificationsApi from '../api/notificationsApi';
+import needsApi from '../api/needsApi';
 
 export const normalizeEvent = (e) => ({
   ...e,
@@ -225,6 +226,10 @@ export function AppProvider({ children }) {
     setSchemes([]);
     setRegistrations([]);
     setTickets([]);
+    setNeeds([]);
+    setEditingNeed(null);
+    setUserCategory(null);
+    setPermissions(null);
     setCampaigns([]);
     setAchievements([]);
     setContentPosts([]);
@@ -260,8 +265,13 @@ export function AppProvider({ children }) {
       plan: data.organization?.is_verified ? 'Verified Organization' : 'Pending Verification',
     });
     persistSessionData(data.user, data.organization, rememberMe);
+    let effectiveAccess = data.access || null;
+    if (!effectiveAccess) {
+      effectiveAccess = await authApi.getMyPermissions();
+    }
+    applyAccessContext(effectiveAccess);
     setIsLoggedIn(true);
-    await loadBackendData(data.organization?.id);
+    await loadBackendData(data.organization?.id, effectiveAccess);
     showToast(`Welcome back, ${data.organization?.name || data.user?.fullName || 'Organization'}!`, 'success');
     return data;
   };
@@ -281,7 +291,28 @@ export function AppProvider({ children }) {
   const [applications, setApplications] = useState([]);
   const [schemes, setSchemes] = useState([]);
   const [schemeApplications, setSchemeApplications] = useState([]);
+  const [needs, setNeeds] = useState([]);
+  const [editingNeed, setEditingNeed] = useState(null);
   const [tickets, setTickets] = useState([]);
+  const [userCategory, setUserCategory] = useState(null);
+  const [permissions, setPermissions] = useState(null);
+
+  const hasPermission = (moduleKey, flag = 'canView') => {
+    if (!permissions) return true; // Prior to initial fetch completion, rely on backend + session guard
+    const mod = permissions[moduleKey];
+    if (!mod) return false;
+    return Boolean(mod[flag]);
+  };
+
+  const applyAccessContext = (accessPayload) => {
+    if (!accessPayload) return;
+    if (accessPayload.category) {
+      setUserCategory(accessPayload.category);
+    }
+    if (accessPayload.permissions) {
+      setPermissions(accessPayload.permissions);
+    }
+  };
   const [achievements, setAchievements] = useState([]);
   const [contentPosts, setContentPosts] = useState([]);
   const [orgProfile, setOrgProfile] = useState(() => {
@@ -360,7 +391,7 @@ export function AppProvider({ children }) {
     setToasts([]);
   };
 
-  const loadBackendData = async (orgId) => {
+  const loadBackendData = async (orgId, accessOverride = null) => {
     try {
       let activeOrg = orgProfile;
       if (!activeOrg || !activeOrg.id) {
@@ -378,6 +409,10 @@ export function AppProvider({ children }) {
         return;
       }
 
+      const activePermissions = accessOverride?.permissions || permissions || (await authApi.getMyPermissions())?.permissions;
+      if (accessOverride) applyAccessContext(accessOverride);
+      const canFetchNeeds = Boolean(activePermissions?.needs?.canView);
+
       const [
         backendEvents,
         backendJobs,
@@ -390,6 +425,7 @@ export function AppProvider({ children }) {
         backendSchemeApps,
         backendJobApps,
         backendContent,
+        backendNeeds,
       ] = await Promise.allSettled([
         targetOrgId ? eventsApi.getOrgEvents(targetOrgId) : Promise.resolve([]),
         targetOrgId ? jobsApi.getOrgJobs(targetOrgId) : Promise.resolve([]),
@@ -402,7 +438,14 @@ export function AppProvider({ children }) {
         targetOrgId ? schemesApi.getOrgSchemeApplications(targetOrgId) : Promise.resolve([]),
         targetOrgId ? jobsApi.getOrgJobApplications(targetOrgId) : Promise.resolve([]),
         targetOrgId ? organizationsApi.getContentPosts(targetOrgId) : Promise.resolve([]),
+        canFetchNeeds ? needsApi.listOrgNeeds() : Promise.resolve([]),
       ]);
+
+      if (backendNeeds?.status === 'fulfilled') {
+        setNeeds(Array.isArray(backendNeeds.value) ? backendNeeds.value : []);
+      } else {
+        setNeeds([]);
+      }
 
       if (backendEvents.status === 'fulfilled') {
         const evList = Array.isArray(backendEvents.value) ? backendEvents.value : (backendEvents.value?.items || []);
@@ -561,9 +604,14 @@ export function AppProvider({ children }) {
               localStorage.getItem('knotnex_refresh_token')
           );
           persistSessionData(sessionData.user, sessionData.organization, persist);
+          let effectiveAccess = sessionData.access || null;
+          if (!effectiveAccess) {
+            effectiveAccess = await authApi.getMyPermissions();
+          }
+          applyAccessContext(effectiveAccess);
           setIsLoggedIn(true);
           setAuthError(null);
-          await loadBackendData(sessionData.organization.id);
+          await loadBackendData(sessionData.organization.id, effectiveAccess);
         } else {
           await authApi.logout().catch(() => {});
           if (isMounted) {
@@ -591,8 +639,33 @@ export function AppProvider({ children }) {
     };
   }, []);
 
-  // View Navigation with Micro-loader
+  // View Navigation with Micro-loader & Category RBAC Route Guard
+  const VIEW_MODULE_MAP = {
+    events: 'events',
+    createEvent: 'events',
+    eventDetails: 'events',
+    eventPasses: 'events',
+    careers: 'careers',
+    createOpportunity: 'careers',
+    careerDetails: 'careers',
+    schemes: 'schemes',
+    createScheme: 'schemes',
+    schemeDetails: 'schemes',
+    schemeApplicationDetails: 'schemes',
+    needs: 'needs',
+    createNeed: 'needs',
+    campaigns: 'campaigns',
+    achievements: 'achievements',
+  };
+
   const navigateTo = (viewKey, subAction = null) => {
+    const requiredMod = VIEW_MODULE_MAP[viewKey];
+    if (requiredMod && permissions && !hasPermission(requiredMod, 'canView')) {
+      showToast('Module not available for your organization category.', 'error');
+      setActiveView('dashboard');
+      return;
+    }
+
     const resetScroll = () => {
       const el = document.getElementById('mainContentArea');
       if (el) el.scrollTop = 0;
@@ -1225,6 +1298,57 @@ export function AppProvider({ children }) {
   const selectedSchemeApplication =
     schemeApplications.find(a => String(a.id) === String(selectedSchemeAppId)) || schemeApplications[0] || null;
 
+  const refreshNeeds = async () => {
+    if (!hasPermission('needs', 'canView')) return [];
+    const list = await needsApi.listOrgNeeds();
+    setNeeds(Array.isArray(list) ? list : []);
+    return list;
+  };
+
+  const addNeed = async (payload) => {
+    const created = await needsApi.createNeed(payload);
+    if (created) {
+      setNeeds((prev) => [created, ...prev]);
+      showToast(
+        payload.submitForApproval
+          ? 'Need created and submitted for Admin approval!'
+          : 'Need saved as Draft.',
+        'success'
+      );
+    }
+    return created;
+  };
+
+  const updateNeed = async (id, payload, submitAfter = false) => {
+    let updated = await needsApi.updateNeed(id, payload);
+    if (submitAfter) {
+      updated = await needsApi.submitNeed(id);
+    }
+    if (updated) {
+      setNeeds((prev) => prev.map((n) => (n.id === id ? updated : n)));
+      showToast(submitAfter ? 'Need updated & submitted for Admin approval!' : 'Need draft updated.', 'success');
+    }
+    return updated;
+  };
+
+  const submitNeed = async (id) => {
+    const updated = await needsApi.submitNeed(id);
+    if (updated) {
+      setNeeds((prev) => prev.map((n) => (n.id === id ? updated : n)));
+      showToast('Need submitted for Admin approval!', 'success');
+    }
+    return updated;
+  };
+
+  const closeNeed = async (id) => {
+    const updated = await needsApi.closeNeed(id);
+    if (updated) {
+      setNeeds((prev) => prev.map((n) => (n.id === id ? updated : n)));
+      showToast('Need closed.', 'info');
+    }
+    return updated;
+  };
+
   const value = {
     // Nav & layout
     activeView,
@@ -1300,6 +1424,17 @@ export function AppProvider({ children }) {
     applications,
     schemes,
     schemeApplications,
+    needs,
+    editingNeed,
+    setEditingNeed,
+    refreshNeeds,
+    addNeed,
+    updateNeed,
+    submitNeed,
+    closeNeed,
+    userCategory,
+    permissions,
+    hasPermission,
     tickets,
     achievements,
     contentPosts,

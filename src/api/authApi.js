@@ -30,6 +30,18 @@ export const authApi = {
   },
 
   /**
+   * Fetches authoritative category & module permissions matrix from backend.
+   */
+  async getMyPermissions() {
+    try {
+      const res = await apiClient.get('/auth/my-permissions');
+      return res?.data || null;
+    } catch {
+      return null;
+    }
+  },
+
+  /**
    * Refreshes the independent web session.
    */
   async refreshSession() {

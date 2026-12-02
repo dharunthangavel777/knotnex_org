@@ -2,11 +2,12 @@ import React from 'react';
 import { useApp } from '../../context/AppContext';
 
 export default function MobileBottomNav() {
-  const { activeView, navigateTo } = useApp();
+  const { activeView, navigateTo, hasPermission } = useApp();
 
-  const items = [
+  const allItems = [
     {
       key: 'dashboard',
+      module: 'org_dashboard',
       label: 'Home',
       isActive: activeView === 'dashboard',
       icon: (
@@ -18,6 +19,7 @@ export default function MobileBottomNav() {
     },
     {
       key: 'events',
+      module: 'events',
       label: 'Events',
       isActive: ['events', 'eventDetails', 'eventPasses', 'tickets', 'createEvent'].includes(activeView),
       icon: (
@@ -30,7 +32,19 @@ export default function MobileBottomNav() {
       ),
     },
     {
+      key: 'needs',
+      module: 'needs',
+      label: 'Needs',
+      isActive: ['needs', 'createNeed'].includes(activeView),
+      icon: (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+        </svg>
+      ),
+    },
+    {
       key: 'careers',
+      module: 'careers',
       label: 'Careers',
       isActive: ['careers', 'careerDetails', 'createOpportunity'].includes(activeView),
       icon: (
@@ -42,6 +56,7 @@ export default function MobileBottomNav() {
     },
     {
       key: 'schemes',
+      module: 'schemes',
       label: 'Schemes',
       isActive: ['schemes', 'schemeDetails', 'schemeApplicationDetails', 'createScheme'].includes(activeView),
       icon: (
@@ -53,6 +68,7 @@ export default function MobileBottomNav() {
     },
     {
       key: 'orgProfile',
+      module: 'org_profile',
       label: 'Profile',
       isActive: ['orgProfile', 'settings'].includes(activeView),
       icon: (
@@ -63,6 +79,8 @@ export default function MobileBottomNav() {
       ),
     },
   ];
+
+  const items = allItems.filter((item) => hasPermission(item.module, 'canView'));
 
   return (
     <nav className="kn-mobile-bottom-nav" aria-label="Primary Mobile Navigation">
