@@ -1340,6 +1340,30 @@ export function AppProvider({ children }) {
     return updated;
   };
 
+  const resubmitNeed = async (id) => {
+    const updated = await needsApi.resubmitNeed(id);
+    if (updated) {
+      setNeeds((prev) => prev.map((n) => (n.id === id ? updated : n)));
+      showToast('Need resubmitted for Admin review!', 'success');
+    }
+    return updated;
+  };
+
+  const deleteNeed = async (id) => {
+    await needsApi.deleteNeed(id);
+    setNeeds((prev) => prev.filter((n) => n.id !== id));
+    showToast('Draft need deleted.', 'info');
+  };
+
+  const completeNeed = async (id) => {
+    const updated = await needsApi.completeNeed(id);
+    if (updated) {
+      setNeeds((prev) => prev.map((n) => (n.id === id ? updated : n)));
+      showToast('Need marked as Completed!', 'success');
+    }
+    return updated;
+  };
+
   const closeNeed = async (id) => {
     const updated = await needsApi.closeNeed(id);
     if (updated) {
@@ -1431,6 +1455,9 @@ export function AppProvider({ children }) {
     addNeed,
     updateNeed,
     submitNeed,
+    resubmitNeed,
+    deleteNeed,
+    completeNeed,
     closeNeed,
     userCategory,
     permissions,
