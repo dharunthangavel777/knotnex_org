@@ -12,6 +12,7 @@ const STATUS_FILTERS = [
   { key: 'PARTIALLY_FULFILLED', label: 'Partially Fulfilled' },
   { key: 'REJECTED', label: 'Rejected' },
   { key: 'COMPLETED', label: 'Completed' },
+  { key: 'ARCHIVED', label: 'Archived' },
 ];
 
 export default function NeedsView() {
@@ -112,6 +113,7 @@ export default function NeedsView() {
     { label: 'Published', val: (needs || []).filter((n) => n.isPublished && ['PUBLISHED', 'PARTIALLY_FULFILLED'].includes(n.status)).length },
     { label: 'Rejected', val: (needs || []).filter((n) => n.status === 'REJECTED').length },
     { label: 'Completed', val: (needs || []).filter((n) => ['COMPLETED', 'FULFILLED'].includes(n.status)).length },
+    { label: 'Archived', val: (needs || []).filter((n) => n.status === 'ARCHIVED').length },
   ];
 
   return (
