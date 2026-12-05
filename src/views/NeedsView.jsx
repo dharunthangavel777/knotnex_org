@@ -1,15 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import SearchBar from '../components/common/SearchBar';
+import { EventsTableSkeleton } from '../components/skeletons';
 import needsApi from '../api/needsApi';
 
 const STATUS_FILTERS = [
-  { key: 'ALL', label: 'All' },
+  { key: 'ALL', label: 'All Needs' },
   { key: 'DRAFT', label: 'Drafts' },
   { key: 'PENDING_APPROVAL', label: 'Pending Approval' },
-  { key: 'CHANGES_REQUESTED', label: 'Changes Requested' },
+  { key: 'CHANGES_REQUESTED', label: 'Changes Req.' },
   { key: 'APPROVED', label: 'Approved' },
   { key: 'PUBLISHED', label: 'Published' },
-  { key: 'PARTIALLY_FULFILLED', label: 'Partially Fulfilled' },
   { key: 'REJECTED', label: 'Rejected' },
   { key: 'COMPLETED', label: 'Completed' },
   { key: 'ARCHIVED', label: 'Archived' },
@@ -34,8 +35,9 @@ export default function NeedsView() {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [priorityFilter, setPriorityFilter] = useState('ALL');
-  const [dateFilter, setDateFilter] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [isTabLoading, setIsTabLoading] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [selectedNeed, setSelectedNeed] = useState(null);
   const [contributions, setContributions] = useState([]);
   const [loadingContributions, setLoadingContributions] = useState(false);
@@ -52,15 +54,36 @@ export default function NeedsView() {
 
   if (!canAccessNeeds) {
     return (
-      <div className="kn-card" style={{ padding: '40px 24px', textAlign: 'center', maxWidth: 620, margin: '32px auto' }}>
-        <h2 style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 700 }}>Module Not Available for Your Category</h2>
-        <p style={{ color: 'var(--text-secondary)', fontSize: 14, lineHeight: 1.5, marginBottom: 20 }}>
-          Your subcategory (<strong>{userCategory?.name || 'Current Category'}</strong>) does not have Needs Management enabled.
-        </p>
-        <button className="kn-btn kn-btn-primary" onClick={() => navigateTo('dashboard')}>Return to Dashboard</button>
-      </div>
+      <section className="app-view active" id="viewNeedsBlocked">
+        <div className="sheets-console-card full-screen-width" style={{ padding: '48px 24px', textAlign: 'center', maxWidth: 620, margin: '32px auto' }}>
+          <h2 style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 700 }}>Module Not Available for Your Category</h2>
+          <p style={{ color: 'var(--neutral-500)', fontSize: 14, lineHeight: 1.5, marginBottom: 20 }}>
+            Your category (<strong>{userCategory?.name || 'Current Category'}</strong>) does not have Needs Management enabled.
+          </p>
+          <button className="btn-primary" onClick={() => navigateTo('dashboard')}>Return to Dashboard</button>
+        </div>
+      </section>
     );
   }
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await refreshNeeds?.();
+      showToast('Needs database refreshed successfully!', 'success');
+    } catch {
+      showToast('Refreshed local view', 'info');
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  const handleFilterChange = (next) => {
+    if (next === statusFilter) return;
+    setIsTabLoading(true);
+    setStatusFilter(next);
+    setTimeout(() => setIsTabLoading(false), 220);
+  };
 
   const openContributionsDrawer = async (need) => {
     setSelectedNeed(need);
@@ -88,185 +111,351 @@ export default function NeedsView() {
     }
   };
 
-  const filtered = (needs || []).filter((n) => {
-    if (statusFilter !== 'ALL' && n.status !== statusFilter) return false;
+  const allNeeds = needs || [];
+  const filtered = allNeeds.filter((n) => {
+    if (statusFilter !== 'ALL') {
+      if (statusFilter === 'PUBLISHED') {
+        if (!n.isPublished || !['PUBLISHED', 'PARTIALLY_FULFILLED'].includes(n.status)) return false;
+      } else if (statusFilter === 'COMPLETED') {
+        if (!['COMPLETED', 'FULFILLED'].includes(n.status)) return false;
+      } else if (n.status !== statusFilter) {
+        return false;
+      }
+    }
     if (categoryFilter !== 'ALL' && n.categoryId !== categoryFilter && n.needType !== categoryFilter) return false;
     if (priorityFilter !== 'ALL' && (n.urgencyLevel || '').toLowerCase() !== priorityFilter.toLowerCase()) return false;
-    if (dateFilter && n.createdAt && !String(n.createdAt).startsWith(dateFilter)) return false;
-    if (searchTerm.trim()) {
+    if (searchTerm) {
       const q = searchTerm.toLowerCase();
-      return (
-        n.title?.toLowerCase().includes(q) ||
-        n.shortDescription?.toLowerCase().includes(q) ||
-        n.needType?.toLowerCase().includes(q) ||
-        n.location?.toLowerCase().includes(q)
-      );
+      const hay = `${n.title || ''} ${n.shortDescription || ''} ${n.city || ''} ${n.location || ''} ${n.categoryName || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
     }
     return true;
   });
 
-  const kpis = [
-    { label: 'Total Needs', val: (needs || []).length },
-    { label: 'Drafts', val: (needs || []).filter((n) => n.status === 'DRAFT').length },
-    { label: 'Pending Approval', val: (needs || []).filter((n) => n.status === 'PENDING_APPROVAL').length },
-    { label: 'Approved', val: (needs || []).filter((n) => n.status === 'APPROVED').length },
-    { label: 'Published', val: (needs || []).filter((n) => n.isPublished && ['PUBLISHED', 'PARTIALLY_FULFILLED'].includes(n.status)).length },
-    { label: 'Rejected', val: (needs || []).filter((n) => n.status === 'REJECTED').length },
-    { label: 'Completed', val: (needs || []).filter((n) => ['COMPLETED', 'FULFILLED'].includes(n.status)).length },
-    { label: 'Archived', val: (needs || []).filter((n) => n.status === 'ARCHIVED').length },
-  ];
+  const publishedCount = allNeeds.filter((n) => n.isPublished && ['PUBLISHED', 'PARTIALLY_FULFILLED'].includes(n.status)).length;
+  const pendingCount = allNeeds.filter((n) => n.status === 'PENDING_APPROVAL').length;
+  const draftCount = allNeeds.filter((n) => n.status === 'DRAFT').length;
+  const totalResponses = allNeeds.reduce((sum, n) => sum + (Number(n.contributorsCount) || 0), 0);
+  const completedCount = allNeeds.filter((n) => ['COMPLETED', 'FULFILLED'].includes(n.status)).length;
+
+  const getStatusBadgeStyle = (n) => {
+    if (n.isPublished && ['PUBLISHED', 'PARTIALLY_FULFILLED'].includes(n.status)) {
+      return { background: '#DCFCE7', color: '#166534' };
+    }
+    if (n.status === 'PENDING_APPROVAL') return { background: '#FEF3C7', color: '#92400E' };
+    if (n.status === 'APPROVED') return { background: '#E0E7FF', color: '#3730A3' };
+    if (n.status === 'REJECTED') return { background: '#FEE2E2', color: '#B91C1C' };
+    if (n.status === 'CHANGES_REQUESTED') return { background: '#FFEDD5', color: '#C2410C' };
+    if (['COMPLETED', 'FULFILLED'].includes(n.status)) return { background: '#D1FAE5', color: '#065F46' };
+    return { background: '#F3F4F6', color: '#374151' };
+  };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <div className="page-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-        <div>
-          <h1 className="page-title" style={{ margin: 0 }}>Needs Management</h1>
-          <p className="page-subtitle" style={{ margin: '4px 0 0', color: 'var(--text-secondary)', fontSize: 13 }}>
-            Create support requests, respond to Admin review feedback, and track community fulfilment.
-          </p>
+    <section className="app-view active" id="viewNeeds">
+      <header className="content-header">
+        <div className="header-title-group">
+          <div className="header-icon-box">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+            </svg>
+          </div>
+          <div className="header-text-group">
+            <h1 className="page-title">Needs Management</h1>
+            <p className="page-subtitle">Create support requests, respond to Admin review feedback, and track community fulfillment.</p>
+          </div>
         </div>
         {canCreateNeed && (
-          <button type="button" className="kn-btn kn-btn-primary" onClick={() => { setEditingNeed(null); navigateTo('createNeed'); }}>
-            + Create Need
-          </button>
-        )}
-      </div>
-
-      {/* KPI Strip */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: 10 }}>
-        {kpis.map((k) => (
-          <div key={k.label} className="kn-card" style={{ padding: '12px 14px' }}>
-            <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', fontWeight: 500 }}>{k.label}</div>
-            <div style={{ fontSize: 21, fontWeight: 700, marginTop: 3 }}>{k.val}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* Filters */}
-      <div className="kn-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {STATUS_FILTERS.map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              onClick={() => setStatusFilter(f.key)}
-              style={{
-                padding: '5px 12px',
-                borderRadius: 999,
-                border: statusFilter === f.key ? '1px solid var(--primary)' : '1px solid var(--border-color)',
-                background: statusFilter === f.key ? 'var(--primary)' : '#fff',
-                color: statusFilter === f.key ? '#fff' : 'var(--text-primary)',
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              {f.label}
+          <div className="header-actions">
+            <button className="btn-primary" onClick={() => { setEditingNeed(null); navigateTo('createNeed'); }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              <span>Create Need</span>
             </button>
-          ))}
+          </div>
+        )}
+      </header>
+
+      {/* Module Stat Grid — matching Events & Careers */}
+      <div className="module-stat-grid">
+        <div className="module-stat-card" onClick={() => handleFilterChange('PUBLISHED')} style={{ cursor: 'pointer' }}>
+          <div className="module-stat-card-top">
+            <div className="module-stat-icon-wrap emerald">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+              </svg>
+            </div>
+            <span className="badge-trend-pos">
+              <span>{publishedCount} Live</span>
+            </span>
+          </div>
+          <div className="module-stat-info">
+            <span className="module-stat-label">Total Needs</span>
+            <div className="module-stat-value-row">
+              <span className="module-stat-value">{allNeeds.length}</span>
+              <span className="module-stat-unit">Requests</span>
+            </div>
+            <div className="module-stat-subtext">{draftCount} drafts • {completedCount} completed</div>
+          </div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
-          <input type="text" className="kn-input" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search title, location..." />
-          <select className="kn-input" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
-            <option value="ALL">All Categories</option>
-            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-          <select className="kn-input" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}>
-            <option value="ALL">All Priorities</option>
-            {['Low', 'Medium', 'High', 'Critical'].map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
-          <input type="date" className="kn-input" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} />
+
+        <div className="module-stat-card" onClick={() => handleFilterChange('PENDING_APPROVAL')} style={{ cursor: 'pointer' }}>
+          <div className="module-stat-card-top">
+            <div className="module-stat-icon-wrap amber">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+            </div>
+            <span className="badge-trend-pos" style={{ background: pendingCount > 0 ? '#FEF3C7' : undefined, color: pendingCount > 0 ? '#B45309' : undefined }}>
+              <span>{pendingCount > 0 ? 'In Review' : 'Clear'}</span>
+            </span>
+          </div>
+          <div className="module-stat-info">
+            <span className="module-stat-label">Pending Approval</span>
+            <div className="module-stat-value-row">
+              <span className="module-stat-value">{pendingCount}</span>
+              <span className="module-stat-unit">Submitted</span>
+            </div>
+            <div className="module-stat-subtext">Awaiting Admin verification &amp; publish</div>
+          </div>
+        </div>
+
+        <div className="module-stat-card">
+          <div className="module-stat-card-top">
+            <div className="module-stat-icon-wrap blue">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            </div>
+            <span className="badge-trend-pos" style={{ background: 'rgba(99, 54, 235, 0.08)', color: '#6336EB' }}>
+              <span>Community</span>
+            </span>
+          </div>
+          <div className="module-stat-info">
+            <span className="module-stat-label">Community Responses</span>
+            <div className="module-stat-value-row">
+              <span className="module-stat-value">{totalResponses}</span>
+              <span className="module-stat-unit">Supporters</span>
+            </div>
+            <div className="module-stat-subtext">Volunteer, item &amp; financial pledges</div>
+          </div>
+        </div>
+
+        <div className="module-stat-card" onClick={() => handleFilterChange('COMPLETED')} style={{ cursor: 'pointer' }}>
+          <div className="module-stat-card-top">
+            <div className="module-stat-icon-wrap green">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                <polyline points="22 4 12 14.01 9 11.01" />
+              </svg>
+            </div>
+            <span className="badge-trend-pos">
+              <span>{allNeeds.length > 0 ? Math.round((completedCount / allNeeds.length) * 100) : 0}%</span>
+            </span>
+          </div>
+          <div className="module-stat-info">
+            <span className="module-stat-label">Fulfilled &amp; Completed</span>
+            <div className="module-stat-value-row">
+              <span className="module-stat-value">{completedCount}</span>
+              <span className="module-stat-unit">Needs</span>
+            </div>
+            <div className="module-stat-subtext">Successfully delivered to beneficiaries</div>
+          </div>
         </div>
       </div>
 
-      {/* Needs Cards */}
-      {filtered.length === 0 ? (
-        <div className="kn-card" style={{ padding: '44px 20px', textAlign: 'center', color: 'var(--text-secondary)' }}>
-          No needs match the selected filters.
+      {/* Main Needs Console Card — matching Events & Careers */}
+      <div className="sheets-console-card full-screen-width" id="needsTableCard">
+        <div className="sheets-console-top-bar">
+          <div className="sheets-count-cluster">
+            <span className="sheets-count-number">{filtered.length}</span>
+            <span className="sheets-count-label">Managed Needs</span>
+          </div>
+
+          <div className="sheets-status-filter-pills">
+            {STATUS_FILTERS.map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                className={`sheets-filter-pill-btn ${statusFilter === f.key ? 'active' : ''}`}
+                onClick={() => handleFilterChange(f.key)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="sheets-console-actions">
+            <select
+              className="kn-input"
+              style={{ width: 'auto', minWidth: 140, height: 36, fontSize: 12.5 }}
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+            >
+              <option value="ALL">All Categories</option>
+              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <select
+              className="kn-input"
+              style={{ width: 'auto', minWidth: 120, height: 36, fontSize: 12.5 }}
+              value={priorityFilter}
+              onChange={(e) => setPriorityFilter(e.target.value)}
+            >
+              <option value="ALL">All Priorities</option>
+              {['Low', 'Medium', 'High', 'Critical'].map((p) => <option key={p} value={p}>{p}</option>)}
+            </select>
+            <SearchBar
+              id="needsSearchInput"
+              placeholder="Search needs by title, location, category..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              width="250px"
+            />
+            <button
+              className="circle-action-btn"
+              title="Refresh needs list"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+            >
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                style={{ animation: isRefreshing ? 'spin 0.6s linear infinite' : 'none' }}
+              >
+                <polyline points="23 4 23 10 17 10" />
+                <polyline points="1 20 1 14 7 14" />
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+              </svg>
+            </button>
+          </div>
         </div>
-      ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 16 }}>
-          {filtered.map((n) => (
-            <div key={n.id} className="kn-card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 999, background: '#EDE9FE', color: '#5B21B6' }}>
-                  {n.categoryName || n.needType}
-                </span>
-                <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 999, background: n.isPublished ? '#DCFCE7' : n.status === 'REJECTED' ? '#FEE2E2' : '#FEF3C7', color: n.isPublished ? '#166534' : n.status === 'REJECTED' ? '#B91C1C' : '#92400E' }}>
-                  {n.status}
-                </span>
-              </div>
 
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{n.title}</h3>
-              <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                {n.shortDescription || n.description}
-              </p>
-
-              {(n.rejectionReason || n.adminFeedback) && (
-                <div style={{ padding: '8px 10px', borderRadius: 8, background: '#FEF2F2', border: '1px solid #FECACA', fontSize: 12, color: '#991B1B' }}>
-                  <strong>Admin Feedback:</strong> {n.rejectionReason || n.adminFeedback}
-                </div>
-              )}
-
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
-                  <span>{n.quantityFulfilled} / {n.quantityNeeded} {n.unit} fulfilled</span>
-                  <span>{n.progressPercent}%</span>
-                </div>
-                <div style={{ height: 7, borderRadius: 999, background: '#E5E7EB', overflow: 'hidden' }}>
-                  <div style={{ width: `${n.progressPercent}%`, height: '100%', background: 'var(--primary)' }} />
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-secondary)' }}>
-                <span>Priority: <strong>{n.urgencyLevel}</strong></span>
-                <span>Responses: <strong>{n.contributorsCount || 0}</strong></span>
-              </div>
-
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
-                {['DRAFT', 'REJECTED', 'CHANGES_REQUESTED'].includes(n.status) && (
-                  <>
-                    <button type="button" className="kn-btn kn-btn-outline" style={{ fontSize: 12, padding: '6px 11px' }} onClick={() => { setEditingNeed(n); navigateTo('createNeed'); }}>
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="kn-btn kn-btn-primary"
-                      style={{ fontSize: 12, padding: '6px 11px' }}
-                      onClick={() => (n.status === 'DRAFT' ? submitNeed(n.id) : resubmitNeed(n.id))}
-                    >
-                      {n.status === 'DRAFT' ? 'Submit for Approval' : 'Resubmit'}
-                    </button>
-                  </>
+        {/* Needs Table */}
+        <div style={{ overflowX: 'auto' }}>
+          {isTabLoading ? (
+            <EventsTableSkeleton rows={5} />
+          ) : (
+            <table className="recent-products-table" id="needsTable">
+              <thead>
+                <tr>
+                  <th className="col-center" style={{ width: '48px', textAlign: 'center', color: 'var(--neutral-400)', fontSize: '11px' }}>#</th>
+                  <th>Need &amp; Location</th>
+                  <th>Category</th>
+                  <th>Fulfillment</th>
+                  <th>Priority &amp; Status</th>
+                  <th className="col-center" style={{ minWidth: '220px', textAlign: 'center' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.length === 0 ? (
+                  <tr>
+                    <td colSpan="6" style={{ textAlign: 'center', padding: '40px 16px', color: 'var(--neutral-500)' }}>
+                      No needs match the selected filters. Click "+ Create Need" above to submit a new support request.
+                    </td>
+                  </tr>
+                ) : (
+                  filtered.map((n, idx) => {
+                    const badgeStyle = getStatusBadgeStyle(n);
+                    return (
+                      <tr key={n.id}>
+                        <td className="col-center" style={{ color: 'var(--neutral-400)', fontSize: '12px', fontWeight: 600 }}>
+                          {String(idx + 1).padStart(2, '0')}
+                        </td>
+                        <td>
+                          <div style={{ fontWeight: 600, fontSize: '14px', color: 'var(--neutral-900)' }}>{n.title}</div>
+                          <div style={{ fontSize: '12px', color: 'var(--neutral-500)', marginTop: 2 }}>
+                            {n.city || n.location || 'India'} • {n.shortDescription || n.description?.slice(0, 65)}
+                          </div>
+                          {(n.rejectionReason || n.adminFeedback) && (
+                            <div style={{ marginTop: 4, fontSize: '11.5px', color: '#B91C1C', background: '#FEF2F2', padding: '4px 8px', borderRadius: 6, display: 'inline-block' }}>
+                              Feedback: {n.rejectionReason || n.adminFeedback}
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <span style={{ fontSize: '12px', fontWeight: 600, padding: '4px 10px', borderRadius: 999, background: '#EDE9FE', color: '#5B21B6' }}>
+                            {n.categoryName || n.needType}
+                          </span>
+                        </td>
+                        <td style={{ minWidth: 160 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 600, marginBottom: 4 }}>
+                            <span>{n.quantityFulfilled} / {n.quantityNeeded} {n.unit}</span>
+                            <span>{n.progressPercent}%</span>
+                          </div>
+                          <div style={{ height: 6, borderRadius: 999, background: '#E5E7EB', overflow: 'hidden' }}>
+                            <div style={{ width: `${n.progressPercent}%`, height: '100%', background: 'var(--primary)' }} />
+                          </div>
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
+                            <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 9px', borderRadius: 999, ...badgeStyle }}>
+                              {n.status}
+                            </span>
+                            <span style={{ fontSize: '11.5px', color: 'var(--neutral-500)' }}>
+                              Priority: <strong>{n.urgencyLevel}</strong>
+                            </span>
+                          </div>
+                        </td>
+                        <td className="col-center">
+                          <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
+                            {['DRAFT', 'REJECTED', 'CHANGES_REQUESTED'].includes(n.status) && (
+                              <>
+                                <button type="button" className="btn-secondary" style={{ padding: '5px 10px', fontSize: 12 }} onClick={() => { setEditingNeed(n); navigateTo('createNeed'); }}>
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn-primary"
+                                  style={{ padding: '5px 10px', fontSize: 12 }}
+                                  onClick={() => (n.status === 'DRAFT' ? submitNeed(n.id) : resubmitNeed(n.id))}
+                                >
+                                  {n.status === 'DRAFT' ? 'Submit' : 'Resubmit'}
+                                </button>
+                              </>
+                            )}
+                            {n.status === 'DRAFT' && (
+                              <button
+                                type="button"
+                                className="btn-secondary"
+                                style={{ padding: '5px 10px', fontSize: 12, color: '#DC2626', borderColor: '#FECACA' }}
+                                onClick={() => { if (window.confirm(`Delete draft "${n.title}"?`)) deleteNeed(n.id); }}
+                              >
+                                Delete
+                              </button>
+                            )}
+                            <button type="button" className="btn-secondary" style={{ padding: '5px 10px', fontSize: 12 }} onClick={() => openContributionsDrawer(n)}>
+                              Responses ({n.contributorsCount || 0})
+                            </button>
+                            {['PUBLISHED', 'PARTIALLY_FULFILLED', 'FULFILLED'].includes(n.status) && (
+                              <button
+                                type="button"
+                                className="btn-secondary"
+                                style={{ padding: '5px 10px', fontSize: 12, color: '#166534', borderColor: '#BBF7D0' }}
+                                onClick={() => { if (window.confirm(`Mark "${n.title}" as Completed?`)) completeNeed(n.id); }}
+                              >
+                                Complete
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
-                {n.status === 'DRAFT' && (
-                  <button
-                    type="button"
-                    className="kn-btn kn-btn-outline"
-                    style={{ fontSize: 12, padding: '6px 11px', color: '#DC2626', borderColor: '#FECACA' }}
-                    onClick={() => { if (window.confirm(`Delete draft "${n.title}"?`)) deleteNeed(n.id); }}
-                  >
-                    Delete Draft
-                  </button>
-                )}
-                <button type="button" className="kn-btn kn-btn-outline" style={{ fontSize: 12, padding: '6px 11px' }} onClick={() => openContributionsDrawer(n)}>
-                  Responses ({n.contributorsCount || 0})
-                </button>
-                {['PUBLISHED', 'PARTIALLY_FULFILLED', 'FULFILLED'].includes(n.status) && (
-                  <button
-                    type="button"
-                    className="kn-btn kn-btn-outline"
-                    style={{ fontSize: 12, padding: '6px 11px', color: '#166534', borderColor: '#BBF7D0' }}
-                    onClick={() => { if (window.confirm(`Mark "${n.title}" as Completed?`)) completeNeed(n.id); }}
-                  >
-                    Mark Completed
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
+              </tbody>
+            </table>
+          )}
         </div>
-      )}
+      </div>
 
       {/* Responses Drawer Modal */}
       {selectedNeed && (
@@ -275,25 +464,25 @@ export default function NeedsView() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Community Responses</h2>
-                <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{selectedNeed.title}</div>
+                <div style={{ fontSize: 13, color: 'var(--neutral-500)' }}>{selectedNeed.title}</div>
               </div>
-              <button type="button" onClick={() => setSelectedNeed(null)} style={{ border: 'none', background: 'transparent', fontSize: 20, cursor: 'pointer' }}>×</button>
+              <button type="button" onClick={() => setSelectedNeed(null)} style={{ border: 'none', background: 'transparent', fontSize: 22, cursor: 'pointer' }}>×</button>
             </div>
 
             {loadingContributions ? (
-              <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-secondary)' }}>Loading responses...</div>
+              <div style={{ padding: 24, textAlign: 'center', color: 'var(--neutral-500)' }}>Loading responses...</div>
             ) : contributions.length === 0 ? (
-              <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-secondary)' }}>No responses received yet.</div>
+              <div style={{ padding: 24, textAlign: 'center', color: 'var(--neutral-500)' }}>No responses received yet.</div>
             ) : (
               contributions.map((c) => (
-                <div key={c.id} className="kn-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div key={c.id} className="sheets-console-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: 14 }}>
                     <span>{c.contributorName}</span>
                     <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, background: c.status === 'FULFILLED' || c.status === 'VERIFIED' ? '#DCFCE7' : '#EDE9FE', color: c.status === 'FULFILLED' || c.status === 'VERIFIED' ? '#166534' : '#5B21B6' }}>
                       {c.status}
                     </span>
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                  <div style={{ fontSize: 12, color: 'var(--neutral-500)' }}>
                     Type: <strong>{c.supportMethod}</strong> • Qty: <strong>{c.quantityContributed}</strong> • Budget: <strong>₹{c.financialAmount}</strong>
                   </div>
                   {c.contributorPhone && <div style={{ fontSize: 12 }}>Contact: {c.contributorPhone} {c.contributorEmail ? `• ${c.contributorEmail}` : ''}</div>}
@@ -301,13 +490,13 @@ export default function NeedsView() {
 
                   {c.status === 'CONFIRMED' && (
                     <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-                      <button type="button" className="kn-btn kn-btn-primary" style={{ fontSize: 12, padding: '5px 10px' }} onClick={() => handleVerifyContribution(c.id, 'VERIFIED')}>Mark Verified</button>
-                      <button type="button" className="kn-btn kn-btn-outline" style={{ fontSize: 12, padding: '5px 10px' }} onClick={() => handleVerifyContribution(c.id, 'FULFILLED')}>Mark Fulfilled</button>
-                      <button type="button" className="kn-btn kn-btn-outline" style={{ fontSize: 12, padding: '5px 10px', color: '#DC2626' }} onClick={() => handleVerifyContribution(c.id, 'REJECTED')}>Decline</button>
+                      <button type="button" className="btn-primary" style={{ fontSize: 12, padding: '5px 10px' }} onClick={() => handleVerifyContribution(c.id, 'VERIFIED')}>Mark Verified</button>
+                      <button type="button" className="btn-secondary" style={{ fontSize: 12, padding: '5px 10px' }} onClick={() => handleVerifyContribution(c.id, 'FULFILLED')}>Mark Fulfilled</button>
+                      <button type="button" className="btn-secondary" style={{ fontSize: 12, padding: '5px 10px', color: '#DC2626' }} onClick={() => handleVerifyContribution(c.id, 'REJECTED')}>Decline</button>
                     </div>
                   )}
                   {c.status === 'VERIFIED' && (
-                    <button type="button" className="kn-btn kn-btn-primary" style={{ fontSize: 12, padding: '5px 10px', alignSelf: 'flex-start' }} onClick={() => handleVerifyContribution(c.id, 'FULFILLED')}>Mark Fulfilled</button>
+                    <button type="button" className="btn-primary" style={{ fontSize: 12, padding: '5px 10px', alignSelf: 'flex-start' }} onClick={() => handleVerifyContribution(c.id, 'FULFILLED')}>Mark Fulfilled</button>
                   )}
                 </div>
               ))
@@ -315,6 +504,6 @@ export default function NeedsView() {
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }
