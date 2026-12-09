@@ -257,7 +257,7 @@ export function AppProvider({ children }) {
     }
     applyAccessContext(effectiveAccess);
     setIsLoggedIn(true);
-    await loadBackendData(data.organization?.id, effectiveAccess);
+    await loadBackendData(data.organization?.id, effectiveAccess, data.user?.id);
     showToast(`Welcome back, ${data.organization?.name || data.user?.fullName || 'Organization'}!`, 'success');
     return data;
   };
@@ -377,17 +377,44 @@ export function AppProvider({ children }) {
     setToasts([]);
   };
 
-  const loadBackendData = async (orgId, accessOverride = null) => {
+  const refreshOrgProfile = async (userIdOverride = null) => {
     try {
-      let activeOrg = orgProfile;
-      if (!activeOrg || !activeOrg.id) {
-        activeOrg = await organizationsApi.getMyOrganization();
-        if (activeOrg && activeOrg.id) {
-          setOrgProfile(activeOrg);
-          try {
-            localStorage.setItem('knotnex_org', JSON.stringify(activeOrg));
-          } catch (_) {}
+      const targetUserId = userIdOverride || currentUser?.id;
+      const freshOrg = await organizationsApi.getFullOrgProfile(targetUserId);
+      if (freshOrg && (freshOrg.id || freshOrg.name)) {
+        setOrgProfile(freshOrg);
+        try {
+          sessionStorage.setItem('knotnex_org', JSON.stringify(freshOrg));
+          if (localStorage.getItem('knotnex_org') !== null) {
+            localStorage.setItem('knotnex_org', JSON.stringify(freshOrg));
+          }
+        } catch (_) {}
+        return freshOrg;
+      }
+    } catch (err) {
+      console.warn('[AppContext] refreshOrgProfile error:', err);
+    }
+    return orgProfile;
+  };
+
+  const loadBackendData = async (orgId, accessOverride = null, userIdOverride = null) => {
+    try {
+      const targetUserId = userIdOverride || currentUser?.id;
+      let activeOrg = await organizationsApi.getFullOrgProfile(targetUserId);
+      if (!activeOrg || (!activeOrg.id && !activeOrg.name)) {
+        activeOrg = orgProfile;
+        if (!activeOrg || !activeOrg.id) {
+          activeOrg = await organizationsApi.getMyOrganization();
         }
+      }
+      if (activeOrg && (activeOrg.id || activeOrg.name)) {
+        setOrgProfile(activeOrg);
+        try {
+          sessionStorage.setItem('knotnex_org', JSON.stringify(activeOrg));
+          if (localStorage.getItem('knotnex_org') !== null) {
+            localStorage.setItem('knotnex_org', JSON.stringify(activeOrg));
+          }
+        } catch (_) {}
       }
 
       const targetOrgId = orgId || activeOrg?.id || orgProfile?.id;
@@ -423,7 +450,9 @@ export function AppProvider({ children }) {
         targetOrgId ? organizationsApi.getAchievements(targetOrgId) : Promise.resolve([]),
         targetOrgId ? schemesApi.getOrgSchemeApplications(targetOrgId) : Promise.resolve([]),
         targetOrgId ? jobsApi.getOrgJobApplications(targetOrgId) : Promise.resolve([]),
-        targetOrgId ? organizationsApi.getContentPosts(targetOrgId) : Promise.resolve([]),
+        (activeOrg?.owner_id || targetUserId || targetOrgId)
+          ? organizationsApi.getContentPosts(activeOrg?.owner_id || targetUserId || targetOrgId)
+          : Promise.resolve([]),
         canFetchNeeds ? needsApi.listOrgNeeds() : Promise.resolve([]),
       ]);
 
@@ -597,7 +626,7 @@ export function AppProvider({ children }) {
           applyAccessContext(effectiveAccess);
           setIsLoggedIn(true);
           setAuthError(null);
-          await loadBackendData(sessionData.organization.id, effectiveAccess);
+          await loadBackendData(sessionData.organization.id, effectiveAccess, sessionData.user?.id);
         } else {
           await authApi.logout().catch(() => {});
           if (isMounted) {
@@ -1453,6 +1482,7 @@ export function AppProvider({ children }) {
     contentPosts,
     orgProfile,
     setOrgProfile,
+    refreshOrgProfile,
     knowledgeCategories,
     helpArticles,
     // Account Settings & Support Queries

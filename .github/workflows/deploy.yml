@@ -5,9 +5,12 @@ on:
     branches:
       - main
 
+concurrency:
+  group: deploy-knotnex-org-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
-  checks: write
 
 jobs:
   build_and_deploy:
@@ -19,7 +22,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
 
       - name: Install Dependencies
@@ -31,21 +34,25 @@ jobs:
           VITE_PROD_API_URL: https://knotnex-backend-389663780266.asia-south1.run.app/api/v1
 
       - name: Verify Deployment Credentials
-        if: "${{ secrets.FIREBASE_SERVICE_ACCOUNT_KNOTNEX_F68FD == '' && secrets.FIREBASE_SERVICE_ACCOUNT == '' && secrets.FIREBASE_TOKEN == '' }}"
+        env:
+          FIREBASE_SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KNOTNEX_F68FD }}
         run: |
-          echo "::error::Missing Firebase deployment credentials in GitHub Repository Secrets!"
-          echo "Please add FIREBASE_TOKEN or FIREBASE_SERVICE_ACCOUNT_KNOTNEX_F68FD in GitHub Settings > Secrets and variables > Actions"
-          exit 1
+          if [ -z "$FIREBASE_SA_JSON" ]; then
+            echo "::error::Missing FIREBASE_SERVICE_ACCOUNT_KNOTNEX_F68FD secret in GitHub Repository Secrets!"
+            echo "Please add FIREBASE_SERVICE_ACCOUNT_KNOTNEX_F68FD in GitHub Settings > Secrets and variables > Actions"
+            exit 1
+          fi
 
-      - name: Deploy to Firebase Hosting via Service Account
-        if: "${{ secrets.FIREBASE_SERVICE_ACCOUNT_KNOTNEX_F68FD != '' || secrets.FIREBASE_SERVICE_ACCOUNT != '' }}"
-        uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          repoToken: '${{ secrets.GITHUB_TOKEN }}'
-          firebaseServiceAccount: '${{ secrets.FIREBASE_SERVICE_ACCOUNT_KNOTNEX_F68FD || secrets.FIREBASE_SERVICE_ACCOUNT }}'
-          channelId: live
-          projectId: knotnex-f68fd
+      - name: Install Firebase CLI
+        run: npm install -g firebase-tools
 
-      - name: Deploy to Firebase Hosting via CLI Token Fallback
-        if: "${{ secrets.FIREBASE_SERVICE_ACCOUNT_KNOTNEX_F68FD == '' && secrets.FIREBASE_SERVICE_ACCOUNT == '' && secrets.FIREBASE_TOKEN != '' }}"
-        run: npx firebase-tools deploy --only hosting --project knotnex-f68fd --token "${{ secrets.FIREBASE_TOKEN }}"
+      - name: Deploy to Firebase Hosting (knotnex-org)
+        env:
+          FIREBASE_SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KNOTNEX_F68FD }}
+        run: |
+          SA_FILE="$RUNNER_TEMP/firebase-sa.json"
+          trap 'rm -f "$SA_FILE"' EXIT
+          printf '%s' "$FIREBASE_SA_JSON" > "$SA_FILE"
+          chmod 600 "$SA_FILE"
+          export GOOGLE_APPLICATION_CREDENTIALS="$SA_FILE"
+          firebase deploy --only hosting:knotnex-org --project knotnex-f68fd
