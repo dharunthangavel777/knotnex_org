@@ -18,11 +18,6 @@ const SECTION_CONFIG = {
     subtitle: 'Two-factor authentication, sessions, and compliance controls',
     path: 'privacy & security'
   },
-  appearance: {
-    title: 'Appearance & Theme',
-    subtitle: 'Customize the interface styling and density',
-    path: 'appearance'
-  },
   integrations: {
     title: 'Connected Integrations',
     subtitle: 'Connect payment gateways, streaming providers, and communication webhooks',
@@ -31,7 +26,7 @@ const SECTION_CONFIG = {
 };
 
 export default function SettingsView() {
-  const { isDarkMode, toggleDarkMode, showToast, accountSettings, updateAccountSettings } = useApp();
+  const { showToast, accountSettings, updateAccountSettings } = useApp();
   const [activeSection, setActiveSection] = useState('account');
   const [isTabLoading, setIsTabLoading] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -257,13 +252,6 @@ export default function SettingsView() {
           >
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
             <span>Privacy &amp; Security</span>
-          </button>
-          <button
-            className={`settings-nav-item ${activeSection === 'appearance' ? 'active' : ''}`}
-            onClick={() => handleSectionChange('appearance')}
-          >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="5" /><line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" /><line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" /><line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" /><line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" /></svg>
-            <span>Appearance</span>
           </button>
           <button
             className={`settings-nav-item ${activeSection === 'integrations' ? 'active' : ''}`}
@@ -535,38 +523,6 @@ export default function SettingsView() {
                     <div className="settings-row-desc">Logged in on Chrome (Windows 11) — Bengaluru, India</div>
                   </div>
                   <button className="settings-row-action" onClick={() => showToast('Logged out from other devices')}>Revoke Others</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Section: Appearance */}
-          {activeSection === 'appearance' && (
-            <div className="settings-section active">
-              {renderSectionHead('appearance')}
-
-              <div className="settings-group">
-                <div className="settings-group-label">Theme Mode</div>
-                <div className="settings-row">
-                  <div className="settings-row-info">
-                    <div className="settings-row-title">Dark Mode Theme</div>
-                    <div className="settings-row-desc">Switch between light Minimal Canvas and Obsidian dark theme</div>
-                  </div>
-                  <label
-                    className="active-toggle-ios"
-                    id="darkThemeToggle"
-                    title={isDarkMode ? 'Dark Mode Active (Click to switch to Light Canvas)' : 'Light Mode Active (Click to switch to Obsidian Dark)'}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={isDarkMode}
-                      onChange={() => {
-                        toggleDarkMode();
-                        showToast(isDarkMode ? 'Switched to Light Canvas theme' : 'Switched to Obsidian Dark theme', 'info');
-                      }}
-                    />
-                    <span className="active-toggle-slider" />
-                  </label>
                 </div>
               </div>
             </div>

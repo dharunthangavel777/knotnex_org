@@ -130,36 +130,22 @@ export function AppProvider({ children }) {
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Dark Mode Theme State & Persistence
-  const [isDarkMode, setIsDarkMode] = useState(() => {
-    try {
-      const stored = localStorage.getItem('knotnex_dark_mode');
-      if (stored !== null) return stored === 'true';
-      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    } catch {
-      return false;
-    }
-  });
-
-  const toggleDarkMode = () => {
-    setIsDarkMode(prev => !prev);
-  };
+  // Global Light Theme (permanently enforced for all users, roles, and devices)
+  const isDarkMode = false;
+  const setIsDarkMode = () => {};
+  const toggleDarkMode = () => {};
 
   useEffect(() => {
     try {
-      if (isDarkMode) {
-        document.documentElement.setAttribute('data-theme', 'dark');
-        document.body.classList.add('dark-mode');
-        localStorage.setItem('knotnex_dark_mode', 'true');
-      } else {
-        document.documentElement.setAttribute('data-theme', 'light');
-        document.body.classList.remove('dark-mode');
-        localStorage.setItem('knotnex_dark_mode', 'false');
-      }
+      document.documentElement.setAttribute('data-theme', 'light');
+      document.documentElement.style.colorScheme = 'light';
+      document.body.classList.remove('dark-mode');
+      localStorage.removeItem('knotnex_dark_mode');
+      sessionStorage.removeItem('knotnex_dark_mode');
     } catch (e) {
-      console.error('Failed to sync dark mode', e);
+      console.error('Failed to enforce light theme', e);
     }
-  }, [isDarkMode]);
+  }, []);
 
   // Global Search
   const [searchQuery, setSearchQuery] = useState('');

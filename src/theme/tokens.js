@@ -11,11 +11,6 @@ export const colors = {
   primaryMuted: '#CFC1F9',
   primarySurface: '#F5F3FF',
 
-  // Dark Theme
-  darkPrimary: '#9E7AFF',
-  darkBackground: '#121212',
-  darkSurface: '#1E1E1E',
-
   // Neutrals
   white: '#FCFCFC',
   pureWhite: '#FFFFFF',

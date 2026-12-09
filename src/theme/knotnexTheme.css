@@ -5,6 +5,7 @@
    ========================================================================== */
 
 :root {
+  color-scheme: light;
   --kn-primary: #6336EB;
   --kn-primary-variant: #4F27C8;
   --kn-primary-light: #EFEBFD;
@@ -44,24 +45,6 @@
   --kn-shadow-card: 0 2px 8px rgba(0, 0, 0, 0.04);
   --kn-shadow-hover: 0 8px 24px rgba(99, 54, 235, 0.10);
   --kn-font: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-}
-
-[data-theme="dark"] {
-  --kn-primary: #9E7AFF;
-  --kn-primary-variant: #7C56EE;
-  --kn-primary-light: rgba(158, 122, 255, 0.16);
-  --kn-primary-surface: rgba(158, 122, 255, 0.10);
-  --kn-scaffold-bg: #121212;
-  --kn-surface: #1E1E1E;
-  --kn-bg-subtle: #18181B;
-  --kn-text-primary: rgba(255, 255, 255, 0.92);
-  --kn-text-secondary: rgba(255, 255, 255, 0.68);
-  --kn-text-hint: rgba(255, 255, 255, 0.45);
-  --kn-border: rgba(255, 255, 255, 0.14);
-  --kn-divider: rgba(255, 255, 255, 0.12);
-  --kn-input-fill: #25252B;
-  --kn-input-border: rgba(255, 255, 255, 0.18);
-  --kn-input-focus: #9E7AFF;
 }
 
 /* ── Global Scaffold & Typography ─────────────────────────────────────────── */
