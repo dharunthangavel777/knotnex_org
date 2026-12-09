@@ -21,6 +21,8 @@ import CampaignsView from './views/CampaignsView';
 import CareersView from './views/CareersView';
 import CreateOpportunityView from './views/CreateOpportunityView';
 import CareerDetailsView from './views/CareerDetailsView';
+import JobApplicantsView from './views/JobApplicantsView';
+import ApplicantDetailsView from './views/ApplicantDetailsView';
 import SchemesView from './views/SchemesView';
 import SchemeDetailsView from './views/SchemeDetailsView';
 import SchemeApplicationDetailsView from './views/SchemeApplicationDetailsView';
@@ -37,7 +39,7 @@ import NeedsView from './views/NeedsView';
 import CreateNeedView from './views/CreateNeedView';
 
 function AppContent() {
-  const { activeView, isSidebarCollapsed, isLoading, isInitialLoading, navigateTo, isLoggedIn } = useApp();
+  const { activeView, isSidebarCollapsed, isLoading, isInitialLoading, navigateTo, isLoggedIn, selectedJobApplication } = useApp();
 
   // Keep URL synchronized with auth state (/login vs /)
   useEffect(() => {
@@ -120,6 +122,10 @@ function AppContent() {
         return <CareersView />;
       case 'careerDetails':
         return <CareerDetailsView />;
+      case 'jobApplicants':
+        return <JobApplicantsView />;
+      case 'applicantDetails':
+        return <ApplicantDetailsView key={selectedJobApplication?.id || 'none'} />;
       case 'createOpportunity':
         return <CreateOpportunityView />;
       case 'schemes':

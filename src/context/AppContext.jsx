@@ -158,6 +158,8 @@ export function AppProvider({ children }) {
   // Selected Entities
   const [selectedEventId, setSelectedEventId] = useState(null);
   const [selectedJobId, setSelectedJobId] = useState(null);
+  const [selectedJobApplication, setSelectedJobApplication] = useState(null);
+  const [jobApplicantsReturnView, setJobApplicantsReturnView] = useState('jobApplicants');
   const [selectedTicketId, setSelectedTicketId] = useState(null);
   const [selectedPass, setSelectedPass] = useState(null);
   const [editingEvent, setEditingEvent] = useState(null);
@@ -220,6 +222,7 @@ export function AppProvider({ children }) {
     setAchievements([]);
     setContentPosts([]);
     setApplications([]);
+    setSelectedJobApplication(null);
     setSchemeApplications([]);
     setTopNotifications([]);
     try {
@@ -663,6 +666,8 @@ export function AppProvider({ children }) {
     careers: 'careers',
     createOpportunity: 'careers',
     careerDetails: 'careers',
+    jobApplicants: 'careers',
+    applicantDetails: 'careers',
     schemes: 'schemes',
     createScheme: 'schemes',
     schemeDetails: 'schemes',
@@ -887,6 +892,48 @@ export function AppProvider({ children }) {
   const selectJob = (id) => {
     setSelectedJobId(id);
     navigateTo('careerDetails');
+  };
+
+  const viewJobApplicants = (jobOrId) => {
+    const id = jobOrId && typeof jobOrId === 'object' ? jobOrId.id : jobOrId;
+    if (id) {
+      setSelectedJobId(String(id));
+    }
+    setSelectedJobApplication(null);
+    navigateTo('jobApplicants');
+  };
+
+  const selectJobApplication = (application, returnView = 'jobApplicants') => {
+    setSelectedJobApplication(application || null);
+    setJobApplicantsReturnView(returnView || 'jobApplicants');
+    const appJobId = application?.job_id || application?.jobId;
+    if (appJobId) {
+      setSelectedJobId(String(appJobId));
+    }
+    navigateTo('applicantDetails');
+  };
+
+  const updateJobApplicationStage = async (jobId, applicationId, stage, reviewerNotes = '') => {
+    let updated = null;
+    try {
+      updated = await jobsApi.updateApplicationStage(jobId, applicationId, stage, reviewerNotes);
+    } catch (err) {
+      console.warn('[AppContext] updateJobApplicationStage error:', err);
+      throw err;
+    }
+    setApplications((prev) =>
+      prev.map((a) =>
+        String(a.id) === String(applicationId)
+          ? { ...a, stage, status: stage, reviewer_notes: reviewerNotes || a.reviewer_notes }
+          : a
+      )
+    );
+    setSelectedJobApplication((prev) =>
+      prev && String(prev.id) === String(applicationId)
+        ? { ...prev, stage, status: stage, reviewer_notes: reviewerNotes || prev.reviewer_notes }
+        : prev
+    );
+    return updated;
   };
 
   const startEditJob = (jobToEdit) => {
@@ -1424,6 +1471,13 @@ export function AppProvider({ children }) {
     setSelectedJobId,
     selectedJob,
     selectJob,
+    viewJobApplicants,
+    selectedJobApplication,
+    setSelectedJobApplication,
+    selectJobApplication,
+    updateJobApplicationStage,
+    jobApplicantsReturnView,
+    setJobApplicantsReturnView,
     editingJob,
     setEditingJob,
     startEditJob,

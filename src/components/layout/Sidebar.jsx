@@ -11,7 +11,6 @@ export default function Sidebar() {
     isMobileSidebarOpen,
     setIsMobileSidebarOpen,
     logout,
-    showToast,
     hasPermission,
     userCategory
   } = useApp();
@@ -33,11 +32,10 @@ export default function Sidebar() {
     };
   }, [isMobileSidebarOpen, setIsMobileSidebarOpen]);
 
-  // Single-open accordion state: only ONE menu ('events' | 'careers' | 'schemes') can be open at a time!
+  // Single-open accordion state: only ONE menu ('events' | 'schemes') can be open at a time!
   const [openMenu, setOpenMenu] = useState(() => {
     if (['events', 'eventDetails', 'eventPasses', 'tickets', 'createEvent'].includes(activeView)) return 'events';
-    if (['careers', 'careerDetails', 'createOpportunity'].includes(activeView)) return 'careers';
-    if (['schemes', 'schemeDetails', 'createScheme'].includes(activeView)) return 'schemes';
+    if (['schemes', 'schemeDetails', 'schemeApplicationDetails', 'createScheme'].includes(activeView)) return 'schemes';
     return null;
   });
 
@@ -45,10 +43,10 @@ export default function Sidebar() {
   useEffect(() => {
     if (['events', 'eventDetails', 'eventPasses', 'tickets', 'createEvent'].includes(activeView)) {
       setOpenMenu('events');
-    } else if (['careers', 'careerDetails', 'createOpportunity'].includes(activeView)) {
-      setOpenMenu('careers');
-    } else if (['schemes', 'schemeDetails', 'createScheme'].includes(activeView)) {
+    } else if (['schemes', 'schemeDetails', 'schemeApplicationDetails', 'createScheme'].includes(activeView)) {
       setOpenMenu('schemes');
+    } else if (['careers', 'careerDetails', 'jobApplicants', 'applicantDetails', 'createOpportunity'].includes(activeView)) {
+      setOpenMenu(null);
     }
   }, [activeView]);
 
@@ -65,8 +63,8 @@ export default function Sidebar() {
   };
 
   const isEventsActive = ['events', 'eventDetails', 'eventPasses', 'tickets', 'createEvent'].includes(activeView);
-  const isCareersActive = ['careers', 'careerDetails', 'createOpportunity'].includes(activeView);
-  const isSchemesActive = ['schemes', 'schemeDetails', 'createScheme'].includes(activeView);
+  const isCareersActive = ['careers', 'careerDetails', 'jobApplicants', 'applicantDetails', 'createOpportunity'].includes(activeView);
+  const isSchemesActive = ['schemes', 'schemeDetails', 'schemeApplicationDetails', 'createScheme'].includes(activeView);
 
   // On mobile screens or when off-canvas drawer is open, always show full labels and submenus
   const showFullSidebar = !isSidebarCollapsed || isMobileSidebarOpen;
@@ -248,12 +246,12 @@ export default function Sidebar() {
               </div>
               )}
 
-              {/* Careers Menu Item */}
+              {/* Unified Careers Menu Item (single entry, no submenu) */}
               {hasPermission('careers', 'canView') && (
-              <div className={`nav-accordion-item ${openMenu === 'careers' ? 'expanded' : ''}`}>
+              <div className="nav-accordion-item">
                 <div
                   className={`sidebar-nav-pill ${isCareersActive ? 'active' : ''}`}
-                  onClick={() => handleMenuClick('careers', 'careers', 'all-careers')}
+                  onClick={() => navigateTo('careers')}
                   title="Careers"
                 >
                   <span className="nav-pill-icon">
@@ -262,41 +260,8 @@ export default function Sidebar() {
                       <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
                     </svg>
                   </span>
-                  {showFullSidebar && (
-                    <>
-                      <span className="nav-pill-title">Careers</span>
-                      <span className={`nav-chevron-icon ${openMenu === 'careers' ? 'rotate-up' : ''}`}>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                          <polyline points="6 9 12 15 18 9" />
-                        </svg>
-                      </span>
-                    </>
-                  )}
+                  {showFullSidebar && <span className="nav-pill-title">Careers</span>}
                 </div>
-
-                {/* Careers Submenu (shown only when openMenu === 'careers') */}
-                {showFullSidebar && openMenu === 'careers' && (
-                  <div className="nav-sub-drawer">
-                    <div
-                      className={`sub-drawer-link ${activeView === 'careers' && (!activeSubAction || activeSubAction === 'all-careers') ? 'active' : ''}`}
-                      onClick={() => navigateTo('careers', 'all-careers')}
-                    >
-                      All careers
-                    </div>
-                    <div
-                      className={`sub-drawer-link ${activeView === 'createOpportunity' ? 'active' : ''}`}
-                      onClick={() => navigateTo('createOpportunity', 'create-opportunity')}
-                    >
-                      Create opportunity
-                    </div>
-                    <div
-                      className={`sub-drawer-link ${activeView === 'careers' && activeSubAction === 'applications' ? 'active' : ''}`}
-                      onClick={() => navigateTo('careers', 'applications')}
-                    >
-                      Applications
-                    </div>
-                  </div>
-                )}
               </div>
               )}
 
@@ -427,26 +392,6 @@ export default function Sidebar() {
             </div>
           </nav>
         </div>
-
-        {/* Bottom Support Card Box matching screenshot */}
-        {showFullSidebar && (
-          <div className="sidebar-support-card">
-            <div className="support-card-headset-icon">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
-                <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
-              </svg>
-            </div>
-            <div className="support-card-title">Need support?</div>
-            <div className="support-card-desc">Contact our support team for any technical issue</div>
-            <button
-              className="support-card-btn"
-              onClick={() => showToast('Connecting to Knotnex Tier-1 Support Desk...')}
-            >
-              Call the Expert
-            </button>
-          </div>
-        )}
       </aside>
 
       {/* Mobile Drawer Backdrop */}

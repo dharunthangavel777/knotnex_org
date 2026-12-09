@@ -5,11 +5,8 @@ import { getJobPoster, getUserAvatar } from '../data/initialData';
 import { AttendeesTableSkeleton } from '../components/skeletons';
 import SearchBar from '../components/common/SearchBar';
 import { downloadCSV } from '../utils/csvExport';
-import { downloadCandidateResume } from '../utils/resumeDownload';
+import { getStageBadgeStyle } from '../utils/careerHelpers';
 import jobsApi from '../api/jobsApi';
-
-
-
 
 export default function CareerDetailsView() {
   const {
@@ -17,7 +14,9 @@ export default function CareerDetailsView() {
     navigateTo,
     showToast,
     startEditJob,
-    deleteJob
+    deleteJob,
+    viewJobApplicants,
+    selectJobApplication,
   } = useApp();
 
   const [candidateList, setCandidateList] = useState([]);
@@ -30,18 +29,19 @@ export default function CareerDetailsView() {
     if (selectedJob?.id) {
       jobsApi.getJobApplications(selectedJob.id).then(apps => {
         if (isMounted) {
-          const mapped = (apps || []).map((a, idx) => ({
-            id: String(a.id || `app-${idx + 1}`),
-            appId: `#APP-${String(a.id || idx + 1001).substring(0, 6).toUpperCase()}`,
-            name: a.user_name || a.full_name || a.name || 'Candidate',
-            email: a.user_email || a.email || 'N/A',
-            phone: a.phone || '+91 98765 43210',
-            headline: a.headline || a.qualification || 'Applicant',
-            resume: a.resume_url || 'Resume Document',
-            city: a.location || a.city || 'India',
-            appliedDate: a.created_at ? new Date(a.created_at).toLocaleDateString() : 'Recent',
+          const mapped = (apps || []).map((a) => ({
+            ...a,
+            id: String(a.id),
+            job_id: String(a.job_id || selectedJob.id),
+            job_title: a.job_title || selectedJob.title,
+            full_name: a.full_name || a.user_name || a.name || 'Candidate',
+            name: a.full_name || a.user_name || a.name || 'Candidate',
+            email: a.email || a.user_email || '',
+            phone: a.phone || '',
+            resume_url: a.resume_url || a.resumeUrl || '',
+            appliedDate: a.created_at ? new Date(a.created_at).toLocaleDateString('en-IN') : 'Recent',
             stage: a.stage || a.status || 'Applied',
-            avatar: getUserAvatar(a, idx)
+            avatar: a.avatar_url || a.avatar || ''
           }));
           setCandidateList(mapped);
         }
@@ -52,7 +52,7 @@ export default function CareerDetailsView() {
       setCandidateList([]);
     }
     return () => { isMounted = false; };
-  }, [selectedJob?.id]);
+  }, [selectedJob?.id, selectedJob?.title]);
 
   const handleFilterChange = (newFilter) => {
     if (newFilter === candidateFilter) return;
@@ -82,47 +82,22 @@ export default function CareerDetailsView() {
   const capacity = Number(job.capacity) || 25;
   const pct = capacity > 0 ? Math.min(100, Math.round((totalApplicants / capacity) * 100)) : 72;
 
-  const shortlistedCount = candidateList.filter(c => c.stage === 'Shortlisted').length;
-  const interviewCount = candidateList.filter(c => c.stage === 'Interviewing').length;
-  const reviewCount = candidateList.filter(c => c.stage === 'In Review').length;
-  const offeredCount = candidateList.filter(c => c.stage === 'Offered').length;
-
-  const handleToggleStage = (candidateId) => {
-    setCandidateList(prev =>
-      prev.map(c => {
-        if (c.id === candidateId) {
-          let nextStage = 'Shortlisted';
-          if (c.stage === 'Shortlisted') nextStage = 'Interviewing';
-          else if (c.stage === 'Interviewing') nextStage = 'Offered';
-          else if (c.stage === 'Offered') nextStage = 'In Review';
-          else nextStage = 'Shortlisted';
-
-          // Asynchronously persist candidate stage update to single unified backend
-          if (selectedJob?.id) {
-            jobsApi.updateApplicationStage(selectedJob.id, candidateId, nextStage).catch(err => {
-              console.warn('[CareerDetailsView] Failed to persist stage to backend:', err);
-            });
-          }
-
-          showToast(`Candidate ${c.name} moved to ${nextStage}!`, 'success');
-          return { ...c, stage: nextStage };
-        }
-        return c;
-      })
-    );
-  };
+  const shortlistedCount = candidateList.filter(c => String(c.stage).toLowerCase().includes('shortlist')).length;
+  const interviewCount = candidateList.filter(c => String(c.stage).toLowerCase().includes('interview')).length;
+  const reviewCount = candidateList.filter(c => String(c.stage).toLowerCase().includes('review')).length;
+  const offeredCount = candidateList.filter(c => {
+    const st = String(c.stage).toLowerCase();
+    return st === 'offered' || st === 'selected' || st === 'hired';
+  }).length;
 
   const handleExportCSV = () => {
-    const headers = ['#', 'Applicant', 'Current Role', 'Email', 'Phone', 'Application ID', 'Resume', 'City / State', 'Applied Date', 'Stage'];
+    const headers = ['#', 'Applicant', 'Email', 'Phone', 'Resume URL', 'Applied Date', 'Stage'];
     const rows = filteredCandidates.map((c, idx) => [
       String(idx + 1).padStart(2, '0'),
       c.name,
-      c.headline,
-      c.email,
-      c.phone,
-      c.appId,
-      c.resume,
-      c.city,
+      c.email || 'Not provided',
+      c.phone || 'Not provided',
+      c.resume_url || 'Not uploaded',
       c.appliedDate,
       c.stage
     ]);
@@ -131,20 +106,18 @@ export default function CareerDetailsView() {
   };
 
   const filteredCandidates = candidateList.filter(cand => {
-    if (candidateFilter === 'shortlisted' && cand.stage !== 'Shortlisted') return false;
-    if (candidateFilter === 'interview' && cand.stage !== 'Interviewing') return false;
-    if (candidateFilter === 'review' && cand.stage !== 'In Review') return false;
-    if (candidateFilter === 'offered' && cand.stage !== 'Offered') return false;
+    const st = String(cand.stage || '').toLowerCase();
+    if (candidateFilter === 'shortlisted' && !st.includes('shortlist')) return false;
+    if (candidateFilter === 'interview' && !st.includes('interview')) return false;
+    if (candidateFilter === 'review' && !st.includes('review')) return false;
+    if (candidateFilter === 'offered' && st !== 'offered' && st !== 'selected' && st !== 'hired') return false;
 
     if (candidateSearch) {
       const q = candidateSearch.toLowerCase();
       const match = (cand.name || '').toLowerCase().includes(q) ||
-        (cand.headline || '').toLowerCase().includes(q) ||
         (cand.email || '').toLowerCase().includes(q) ||
         (cand.phone || '').toLowerCase().includes(q) ||
-        (cand.appId || '').toLowerCase().includes(q) ||
-        (cand.city || '').toLowerCase().includes(q) ||
-        (cand.resume || '').toLowerCase().includes(q);
+        (cand.stage || '').toLowerCase().includes(q);
       if (!match) return false;
     }
     return true;
@@ -195,6 +168,15 @@ export default function CareerDetailsView() {
           </div>
 
           <div className="event-header-actions-group">
+            <button
+              type="button"
+              className="btn-header-action secondary"
+              style={{ color: '#6336EB', borderColor: '#D9D6FE', background: '#F4F3FF' }}
+              onClick={() => viewJobApplicants && viewJobApplicants(job)}
+              title="Open dedicated Applicants List"
+            >
+              <span>Applicants ({candidateList.length})</span>
+            </button>
             <button
               className="btn-header-action secondary"
               id="btnExportJobApplicants"
@@ -463,7 +445,7 @@ export default function CareerDetailsView() {
                     <th>Applied Position</th>
                     <th>Date Applied</th>
                     <th>Status</th>
-                    <th className="col-right">Resume</th>
+                    <th className="col-right">Details</th>
                   </tr>
                 </thead>
                 <tbody id="indJobCandidatesTableBody">
@@ -476,7 +458,11 @@ export default function CareerDetailsView() {
                   ) : (
                     filteredCandidates.map((cand, idx) => {
                       return (
-                        <tr key={cand.id || idx}>
+                        <tr
+                          key={cand.id || idx}
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => selectJobApplication && selectJobApplication(cand, 'careerDetails')}
+                        >
                           <td className="col-center" style={{ textAlign: "center", color: "var(--neutral-400)", fontWeight: 600, fontSize: "12px" }}>
                             {(idx + 1).toString().padStart(2, '0')}
                           </td>
@@ -492,34 +478,33 @@ export default function CareerDetailsView() {
                                   {cand.name}
                                 </div>
                                 <div style={{ fontSize: '11.5px', color: 'var(--text-tertiary)' }}>
-                                  {cand.email || 'candidate@knotnex.org'}
+                                  {cand.email || 'Not provided'}
                                 </div>
                               </div>
                             </div>
                           </td>
                           <td style={{ fontSize: '13px', color: 'var(--text-primary)', fontWeight: 500 }}>
-                            {cand.role || cand.appliedPosition || job.title}
+                            {cand.job_title || job.title}
                           </td>
                           <td style={{ fontSize: '12px', color: 'var(--text-tertiary)' }}>
-                            {cand.appliedDate || cand.date || 'Recent'}
+                            {cand.appliedDate || 'Recent'}
                           </td>
                           <td>
                             <span
                               className="status-badge"
                               style={{
-                                background: (cand.stage || cand.status || '').toLowerCase().includes('shortlist') ? '#ECFDF3' : ((cand.stage || cand.status || '').toLowerCase().includes('interview') ? '#EFF8FF' : '#FFFBEB'),
-                                color: (cand.stage || cand.status || '').toLowerCase().includes('shortlist') ? '#12B76A' : ((cand.stage || cand.status || '').toLowerCase().includes('interview') ? '#175CD3' : '#B54708'),
+                                ...getStageBadgeStyle(cand.stage),
                                 fontSize: '11px',
                                 padding: '2px 8px',
                                 borderRadius: '9999px',
                                 fontWeight: 500
                               }}
                             >
-                              ● {cand.stage || cand.status || 'Under Review'}
+                              ● {cand.stage || 'Applied'}
                             </span>
                           </td>
-                          <td className="col-right" style={{ verticalAlign: "middle" }}>
-                            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end" }}>
+                          <td className="col-right" style={{ verticalAlign: "middle" }} onClick={(e) => e.stopPropagation()}>
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "6px" }}>
                               <button
                                 type="button"
                                 className="btn-secondary"
@@ -528,23 +513,14 @@ export default function CareerDetailsView() {
                                   padding: "0 12px",
                                   fontSize: "12px",
                                   fontWeight: 600,
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: "6px",
+                                  color: "#6336EB",
+                                  borderColor: "#D9D6FE",
+                                  background: "#F4F3FF",
                                   cursor: "pointer"
                                 }}
-                                onClick={() => {
-                                  const filename = downloadCandidateResume(cand);
-                                  showToast(`Downloaded resume: ${filename}`, 'success');
-                                }}
-                                title={`Download ${cand.name}'s resume`}
+                                onClick={() => selectJobApplication && selectJobApplication(cand, 'careerDetails')}
                               >
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                                  <polyline points="7 10 12 15 17 10" />
-                                  <line x1="12" y1="15" x2="12" y2="3" />
-                                </svg>
-                                <span>Resume</span>
+                                <span>View Details</span>
                               </button>
                             </div>
                           </td>

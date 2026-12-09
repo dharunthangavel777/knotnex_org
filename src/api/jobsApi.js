@@ -58,11 +58,34 @@ export const jobsApi = {
    * Fetch applications for a specific job
    */
   async getJobApplications(jobId) {
+    if (!jobId) return [];
     try {
       const res = await apiClient.get(`/jobs/${jobId}/applications`);
-      return res?.data?.items || res?.data || [];
+      const list = res?.data?.items || res?.data || [];
+      if (!Array.isArray(list)) return [];
+      return list.filter((a) => !a.job_id && !a.jobId ? true : String(a.job_id || a.jobId) === String(jobId));
     } catch {
       return [];
+    }
+  },
+
+  /**
+   * Fetch applicant user & profile details (education, skills, bio, location)
+   */
+  async getApplicantProfile(userId) {
+    if (!userId) return null;
+    try {
+      const res = await apiClient.get(`/users/${userId}`);
+      const data = res?.data?.user || res?.data || null;
+      if (data) return data;
+    } catch {
+      // Fallback to /profiles/:userId below
+    }
+    try {
+      const res = await apiClient.get(`/profiles/${userId}`);
+      return res?.data || null;
+    } catch {
+      return null;
     }
   },
 

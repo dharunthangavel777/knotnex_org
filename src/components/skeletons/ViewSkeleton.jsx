@@ -33,6 +33,8 @@ export default function ViewSkeleton({ viewKey }) {
     case 'careers':
       return <CareersSkeleton />;
     case 'careerDetails':
+    case 'jobApplicants':
+    case 'applicantDetails':
       return <EventDetailsSkeleton />;
     case 'createOpportunity':
       return <CreateOpportunitySkeleton />;

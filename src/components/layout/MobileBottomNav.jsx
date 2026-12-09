@@ -46,7 +46,7 @@ export default function MobileBottomNav() {
       key: 'careers',
       module: 'careers',
       label: 'Careers',
-      isActive: ['careers', 'careerDetails', 'createOpportunity'].includes(activeView),
+      isActive: ['careers', 'careerDetails', 'jobApplicants', 'applicantDetails', 'createOpportunity'].includes(activeView),
       icon: (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <rect x="2" y="7" width="20" height="14" rx="2" />

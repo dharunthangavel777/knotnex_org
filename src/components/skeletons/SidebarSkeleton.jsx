@@ -154,30 +154,6 @@ export default function SidebarSkeleton() {
           </div>
         </nav>
       </div>
-
-      {/* Bottom Support Card Box Skeleton */}
-      {!isSidebarCollapsed && (
-        <div
-          className="sidebar-support-card"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            textAlign: 'center',
-            gap: '8px',
-            padding: '16px 14px',
-            marginTop: 'auto'
-          }}
-        >
-          <SkeletonCircle size={40} />
-          <SkeletonLine width="92px" height="14px" style={{ margin: '4px 0 2px' }} />
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', width: '100%' }}>
-            <SkeletonLine width="138px" height="10px" />
-            <SkeletonLine width="105px" height="10px" />
-          </div>
-          <SkeletonBox width="100%" height="34px" radius={9999} style={{ marginTop: '6px' }} />
-        </div>
-      )}
     </aside>
   );
 }
