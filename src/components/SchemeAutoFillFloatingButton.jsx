@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { SCHEME_PRESETS, getNextSchemePreset } from '../data/schemePresets';
 
 export default function SchemeAutoFillFloatingButton({
@@ -65,7 +66,7 @@ export default function SchemeAutoFillFloatingButton({
     setIsOpen(false);
   };
 
-  return (
+  const fabContent = (
     <div
       style={{
         position: 'fixed',
@@ -378,5 +379,7 @@ export default function SchemeAutoFillFloatingButton({
       `}</style>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(fabContent, document.body) : fabContent;
 }
 

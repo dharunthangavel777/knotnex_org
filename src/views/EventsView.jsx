@@ -12,24 +12,10 @@ export default function EventsView() {
     navigateTo,
     selectEvent,
     showToast,
-    updateEvent,
     startEditEvent,
     loadBackendData,
     openModal
   } = useApp();
-
-  const handleToggleEventActive = (ev) => {
-    const isCurrentlyActive = ev.status !== 'inactive' && ev.active !== false;
-    const nextActive = !isCurrentlyActive;
-    if (updateEvent) {
-      updateEvent(ev.id, {
-        status: nextActive ? (ev._prevStatus || 'upcoming') : 'inactive',
-        _prevStatus: isCurrentlyActive ? ev.status : ev._prevStatus,
-        active: nextActive
-      });
-    }
-    showToast(`Event "${ev.name}" is now ${nextActive ? 'Active' : 'Inactive'}`, nextActive ? 'success' : 'info');
-  };
 
   const [filter, setFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -213,11 +199,6 @@ export default function EventsView() {
       {/* Main Events Console Card */}
       <div className="sheets-console-card full-screen-width" id="eventsTableCard">
         <div className="sheets-console-top-bar">
-          <div className="sheets-count-cluster">
-            <span className="sheets-count-number" id="eventsActiveCount">{filteredEvents.length}</span>
-            <span className="sheets-count-label">Managed Events</span>
-          </div>
-
           <div className="sheets-status-filter-pills">
             <button
               className={`sheets-filter-pill-btn ${filter === 'all' ? 'active' : ''}`}
@@ -294,12 +275,11 @@ export default function EventsView() {
             <table className="recent-products-table" id="eventsTable">
               <colgroup>
                 <col style={{ width: '48px' }} />
-                <col style={{ width: '32%' }} />
-                <col style={{ width: '14%' }} />
-                <col style={{ width: '18%' }} />
-                <col style={{ width: '16%' }} />
-                <col style={{ width: '135px' }} />
-                <col style={{ width: '90px' }} />
+                <col style={{ width: '34%' }} />
+                <col style={{ width: '15%' }} />
+                <col style={{ width: '19%' }} />
+                <col style={{ width: '17%' }} />
+                <col style={{ width: '190px' }} />
               </colgroup>
               <thead>
                 <tr>
@@ -308,21 +288,19 @@ export default function EventsView() {
                   <th>Category</th>
                   <th>Registrations</th>
                   <th>Date / Schedule</th>
-                  <th className="col-center" style={{ width: '135px', minWidth: '135px', textAlign: 'center' }}>Actions</th>
-                  <th className="col-center" style={{ width: '90px', minWidth: '90px', textAlign: 'center' }}>Active</th>
+                  <th style={{ width: '190px', minWidth: '190px', textAlign: 'center' }}>Actions</th>
                 </tr>
               </thead>
               <tbody id="eventsTableBody">
                 {filteredEvents.length === 0 ? (
                   <tr>
-                    <td colSpan="7" style={{ textAlign: 'center', padding: '40px 16px', color: 'var(--neutral-500)' }}>
+                    <td colSpan="6" style={{ textAlign: 'center', padding: '40px 16px', color: 'var(--neutral-500)' }}>
                       No events found. Click "+ Create Event" above to launch your first organizational conference or workshop.
                     </td>
                   </tr>
                 ) : (
                   filteredEvents.map((ev, idx) => {
                     const pct = Math.min(100, Math.round(((ev.registered || 0) / (ev.capacity || 1)) * 100));
-                    const isActive = ev.status !== 'inactive' && ev.active !== false;
                     return (
                       <tr key={ev.id} style={{ cursor: 'pointer' }} onClick={() => selectEvent(ev.id)}>
                       <td className="col-center" style={{ textAlign: 'center', color: 'var(--neutral-400)', fontWeight: 600, fontSize: '12px' }}>
@@ -386,7 +364,7 @@ export default function EventsView() {
                       <td style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
                         {ev.date}
                       </td>
-                      <td className="col-center" style={{ width: '190px', minWidth: '190px' }} onClick={(e) => e.stopPropagation()}>
+                      <td style={{ width: '190px', minWidth: '190px' }} onClick={(e) => e.stopPropagation()}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
                           <button
                             className="btn-secondary"
@@ -429,19 +407,6 @@ export default function EventsView() {
                             <span>Edit</span>
                           </button>
                         </div>
-                      </td>
-                      <td className="col-center" style={{ width: '90px', minWidth: '90px', textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
-                        <label
-                          className="active-toggle-ios"
-                          title={isActive ? 'Active (Click to Deactivate)' : 'Inactive (Click to Activate)'}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isActive}
-                            onChange={() => handleToggleEventActive(ev)}
-                          />
-                          <span className="active-toggle-slider" />
-                        </label>
                       </td>
                     </tr>
                   );

@@ -12,7 +12,6 @@ export default function SchemesView() {
     activeSubAction,
     navigateTo,
     showToast,
-    updateScheme,
     updateSchemeApplication,
     selectScheme,
     startEditScheme,
@@ -39,14 +38,6 @@ export default function SchemesView() {
       setActiveTab('schemes');
     }
   }, [activeSubAction]);
-
-  const handleToggleScheme = (s) => {
-    const nextStatus = s.status === 'active' ? 'inactive' : 'active';
-    if (updateScheme) {
-      updateScheme(s.id, { status: nextStatus });
-    }
-    showToast(`Scheme "${s.title}" marked as ${nextStatus === 'active' ? 'Active' : 'Inactive'}`, nextStatus === 'active' ? 'success' : 'info');
-  };
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -360,12 +351,11 @@ export default function SchemesView() {
             <table className="recent-products-table">
               <colgroup>
                 <col style={{ width: '48px' }} />
-                <col style={{ width: '30%' }} />
-                <col style={{ width: '18%' }} />
-                <col style={{ width: '18%' }} />
+                <col style={{ width: '32%' }} />
+                <col style={{ width: '20%' }} />
+                <col style={{ width: '20%' }} />
                 <col style={{ width: '16%' }} />
-                <col style={{ width: '135px' }} />
-                <col style={{ width: '90px' }} />
+                <col style={{ width: '150px' }} />
               </colgroup>
               <thead>
                 <tr>
@@ -374,14 +364,13 @@ export default function SchemesView() {
                   <th>Category</th>
                   <th>Grant Pool</th>
                   <th>Deadline</th>
-                  <th className="col-center" style={{ width: '135px', minWidth: '135px', textAlign: 'center' }}>Actions</th>
-                  <th className="col-center" style={{ width: '90px', minWidth: '90px', textAlign: 'center' }}>Active</th>
+                  <th style={{ width: '150px', minWidth: '150px', textAlign: 'center' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredSchemes.length === 0 ? (
                   <tr>
-                    <td colSpan="7" style={{ textAlign: 'center', padding: '40px 16px', color: 'var(--neutral-500)' }}>
+                    <td colSpan="6" style={{ textAlign: 'center', padding: '40px 16px', color: 'var(--neutral-500)' }}>
                       No grant schemes found. Click "+ Post Scheme" above to create and manage developmental subsidy programs.
                     </td>
                   </tr>
@@ -456,7 +445,7 @@ export default function SchemesView() {
                       <td style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
                         {s.deadline || 'Open'}
                       </td>
-                      <td className="col-center" style={{ width: '135px', minWidth: '135px' }} onClick={(e) => e.stopPropagation()}>
+                      <td style={{ width: '150px', minWidth: '150px' }} onClick={(e) => e.stopPropagation()}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
                           <button
                             className="btn-secondary"
@@ -478,19 +467,6 @@ export default function SchemesView() {
                             <span>Edit</span>
                           </button>
                         </div>
-                      </td>
-                      <td className="col-center" style={{ width: '90px', minWidth: '90px', textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
-                        <label
-                          className="active-toggle-ios"
-                          title={s.status === 'active' ? 'Active (Click to Deactivate)' : 'Inactive (Click to Activate)'}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={s.status === 'active'}
-                            onChange={() => handleToggleScheme(s)}
-                          />
-                          <span className="active-toggle-slider" />
-                        </label>
                       </td>
                     </tr>
                   ))

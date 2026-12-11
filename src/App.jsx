@@ -34,7 +34,6 @@ import TicketsView from './views/TicketsView';
 import HelpCenterView from './views/HelpCenterView';
 import SettingsView from './views/SettingsView';
 import NotificationsView from './views/NotificationsView';
-import MessagesView from './views/MessagesView';
 import NeedsView from './views/NeedsView';
 import CreateNeedView from './views/CreateNeedView';
 
@@ -155,8 +154,6 @@ function AppContent() {
         return <SettingsView />;
       case 'notifications':
         return <NotificationsView />;
-      case 'messages':
-        return <MessagesView />;
       default:
         return <DashboardView />;
     }

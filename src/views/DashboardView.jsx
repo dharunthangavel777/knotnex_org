@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { getEventPoster, getJobPoster } from '../data/initialData';
 import { ActivitiesStreamSkeleton } from '../components/skeletons';
@@ -18,7 +18,6 @@ export default function DashboardView() {
 
   const [actFilter, setActFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
-  const [itemActiveStates, setItemActiveStates] = useState({});
   const [isTabLoading, setIsTabLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -62,7 +61,6 @@ export default function DashboardView() {
         metric: `${ev.registered} / ${ev.capacity} Attendees`,
         date: ev.date || 'Upcoming 2026',
         status: ev.status,
-        defaultActive: ev.status !== 'closed' && ev.status !== 'archived',
         targetView: 'events',
         raw: ev
       });
@@ -81,7 +79,6 @@ export default function DashboardView() {
         metric: `${j.applicantsCount || 0} Applications`,
         date: j.postedDate || j.date || (j.created_at ? new Date(j.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Active'),
         status: j.status,
-        defaultActive: j.status === 'active',
         targetView: 'careers',
         raw: j
       });
@@ -100,7 +97,6 @@ export default function DashboardView() {
         metric: s.grantAmount || s.value || 'Grant Funded',
         date: s.deadline || (s.created_at ? new Date(s.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Active'),
         status: s.status,
-        defaultActive: s.status === 'active',
         targetView: 'schemes',
         raw: s
       });
@@ -123,15 +119,6 @@ export default function DashboardView() {
     }
     return true;
   });
-
-  const toggleItemActive = (id, defaultState) => {
-    setItemActiveStates(prev => {
-      const current = prev[id] !== undefined ? prev[id] : defaultState;
-      const next = !current;
-      showToast(`Status toggled to ${next ? 'Active' : 'Inactive'} for item`);
-      return { ...prev, [id]: next };
-    });
-  };
 
   return (
     <section className="app-view active" id="viewDashboard">
@@ -267,14 +254,13 @@ export default function DashboardView() {
               </div>
             </div>
 
-            <div className="recent-act-top-right-group">
+            <div className="recent-act-top-right-group" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <SearchBar
                 id="recentActivitiesSearchInput"
                 placeholder="Search recent jobs, events, schemes..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                width="320px"
-                style={{ marginLeft: '-8px', marginRight: 'calc(var(--side-growth) + 10px)' }}
+                width="260px"
               />
 
               <button
@@ -283,7 +269,6 @@ export default function DashboardView() {
                 title="Refresh recent activities"
                 onClick={handleRefresh}
                 disabled={isRefreshing}
-                style={{ marginRight: '10px' }}
               >
                 <svg
                   width="15"
@@ -329,11 +314,10 @@ export default function DashboardView() {
               <table className="recent-products-table">
               <colgroup>
                 <col style={{ width: '44px' }} />
-                <col style={{ width: '38%' }} />
-                <col style={{ width: '15%' }} />
-                <col style={{ width: '22%' }} />
+                <col style={{ width: '42%' }} />
                 <col style={{ width: '16%' }} />
-                <col style={{ width: '90px' }} />
+                <col style={{ width: '24%' }} />
+                <col style={{ width: '18%' }} />
               </colgroup>
               <thead>
                 <tr>
@@ -342,19 +326,17 @@ export default function DashboardView() {
                   <th>Type</th>
                   <th>Metric / Info</th>
                   <th>Date Posted</th>
-                  <th className="col-center" style={{ width: '90px', minWidth: '90px', textAlign: 'center' }}>Active</th>
                 </tr>
               </thead>
               <tbody id="recentActivitiesTbody">
                 {filteredActivities.length === 0 ? (
                   <tr>
-                    <td colSpan="6" style={{ textAlign: 'center', padding: '36px', color: 'var(--neutral-400)' }}>
+                    <td colSpan="5" style={{ textAlign: 'center', padding: '36px', color: 'var(--neutral-400)' }}>
                       No matching activities found for your query.
                     </td>
                   </tr>
                 ) : (
                   filteredActivities.map((item, idx) => {
-                    const isActive = itemActiveStates[item.id] !== undefined ? itemActiveStates[item.id] : item.defaultActive;
                     return (
                       <tr
                         key={`${item.type}-${item.id}`}
@@ -428,16 +410,6 @@ export default function DashboardView() {
                         </td>
                         <td style={{ fontSize: '12px', color: 'var(--text-tertiary)' }}>
                           {item.date}
-                        </td>
-                        <td className="col-center" style={{ width: '90px', minWidth: '90px', textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
-                          <label className="active-toggle-ios" title={isActive ? 'Active (Click to Toggle)' : 'Inactive (Click to Toggle)'}>
-                            <input
-                              type="checkbox"
-                              checked={isActive}
-                              onChange={() => toggleItemActive(item.id, item.defaultActive)}
-                            />
-                            <span className="active-toggle-slider" />
-                          </label>
                         </td>
                       </tr>
                     );

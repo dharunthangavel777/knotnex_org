@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { CAREER_PRESETS, getNextCareerPreset } from '../data/careerPresets';
 
 export default function CareerAutoFillFloatingButton({
@@ -65,7 +66,7 @@ export default function CareerAutoFillFloatingButton({
     setIsOpen(false);
   };
 
-  return (
+  const fabContent = (
     <div
       style={{
         position: 'fixed',
@@ -378,5 +379,7 @@ export default function CareerAutoFillFloatingButton({
       `}</style>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(fabContent, document.body) : fabContent;
 }
 

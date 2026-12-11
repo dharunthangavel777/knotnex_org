@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppContext';
 import BackButton from '../components/common/BackButton';
 import needsApi from '../api/needsApi';
@@ -305,7 +306,7 @@ export default function CreateNeedView() {
   return (
     <section className="app-view active" id="viewCreateNeed" style={{ paddingBottom: 32 }}>
       <div className="need-form-shell">
-        {/* Top Bar: Back + Auto Fill Test Data */}
+        {/* Top Bar: Back */}
         <div className="need-form-topbar">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <BackButton onClick={() => navigateTo('needs')} />
@@ -315,15 +316,6 @@ export default function CreateNeedView() {
               </span>
             )}
           </div>
-          <button
-            type="button"
-            className="need-autofill-btn"
-            onClick={handleAutoFill}
-            title="Auto fill all fields with test support need data"
-          >
-            <span>✨</span>
-            <span>Auto Fill Test Data</span>
-          </button>
         </div>
 
         {/* Page Header */}
@@ -665,6 +657,39 @@ export default function CreateNeedView() {
           </div>
         </div>
       </div>
+
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <button
+            type="button"
+            onClick={handleAutoFill}
+            title="Auto fill all fields with test support need data"
+            style={{
+              position: 'fixed',
+              bottom: '84px',
+              right: '32px',
+              zIndex: 9999,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '0 18px',
+              height: '44px',
+              borderRadius: '9999px',
+              border: 'none',
+              background: 'linear-gradient(135deg, #6336EB 0%, #7C3AED 100%)',
+              color: '#FFFFFF',
+              fontSize: '13.5px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              boxShadow: '0 8px 24px rgba(99, 54, 235, 0.35), 0 2px 8px rgba(0, 0, 0, 0.1)',
+              fontFamily: "'Google Sans', -apple-system, BlinkMacSystemFont, sans-serif",
+            }}
+          >
+            <span>✨</span>
+            <span>Auto Fill Test Data</span>
+          </button>,
+          document.body
+        )}
     </section>
   );
 }

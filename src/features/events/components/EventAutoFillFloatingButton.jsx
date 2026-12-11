@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { EVENT_PRESETS, getNextPreset } from '../data/testEventPresets';
 
 export default function EventAutoFillFloatingButton({
@@ -65,7 +66,7 @@ export default function EventAutoFillFloatingButton({
     setIsOpen(false);
   };
 
-  return (
+  const fabContent = (
     <div
       style={{
         position: 'fixed',
@@ -448,4 +449,6 @@ export default function EventAutoFillFloatingButton({
       `}</style>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(fabContent, document.body) : fabContent;
 }

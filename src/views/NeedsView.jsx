@@ -352,7 +352,7 @@ export default function NeedsView() {
                   <th>Category</th>
                   <th>Fulfillment</th>
                   <th>Priority &amp; Status</th>
-                  <th className="col-center" style={{ minWidth: '220px', textAlign: 'center' }}>Actions</th>
+                  <th style={{ width: '205px', minWidth: '205px', textAlign: 'center' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -371,51 +371,53 @@ export default function NeedsView() {
                           {String(idx + 1).padStart(2, '0')}
                         </td>
                         <td>
-                          <div style={{ fontWeight: 600, fontSize: '14px', color: 'var(--neutral-900)' }}>{n.title}</div>
-                          <div style={{ fontSize: '12px', color: 'var(--neutral-500)', marginTop: 2 }}>
+                          <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#111827', lineHeight: 1.35 }}>{n.title}</div>
+                          <div style={{ fontSize: '12px', color: '#6B7280', marginTop: 3, lineHeight: 1.4 }}>
                             {n.city || n.location || 'India'} • {n.shortDescription || n.description?.slice(0, 65)}
                           </div>
                           {(n.rejectionReason || n.adminFeedback) && (
-                            <div style={{ marginTop: 4, fontSize: '11.5px', color: '#B91C1C', background: '#FEF2F2', padding: '4px 8px', borderRadius: 6, display: 'inline-block' }}>
+                            <div style={{ marginTop: 5, fontSize: '11.5px', color: '#B91C1C', background: '#FEF2F2', padding: '3px 8px', borderRadius: 6, display: 'inline-block' }}>
                               Feedback: {n.rejectionReason || n.adminFeedback}
                             </div>
                           )}
                         </td>
                         <td>
-                          <span style={{ fontSize: '12px', fontWeight: 600, padding: '4px 10px', borderRadius: 999, background: '#EDE9FE', color: '#5B21B6' }}>
+                          <span style={{ fontSize: '11.5px', fontWeight: 600, padding: '3px 10px', borderRadius: 999, background: '#F4F3FF', color: '#5925DC', border: '1px solid #EDE9FE', whiteSpace: 'nowrap' }}>
                             {n.categoryName || n.needType}
                           </span>
                         </td>
-                        <td style={{ minWidth: 160 }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 600, marginBottom: 4 }}>
-                            <span>{n.quantityFulfilled} / {n.quantityNeeded} {n.unit}</span>
-                            <span>{n.progressPercent}%</span>
-                          </div>
-                          <div style={{ height: 6, borderRadius: 999, background: '#E5E7EB', overflow: 'hidden' }}>
-                            <div style={{ width: `${n.progressPercent}%`, height: '100%', background: 'var(--primary)' }} />
+                        <td style={{ minWidth: 155 }}>
+                          <div style={{ maxWidth: 150 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 600, color: '#374151', marginBottom: 5 }}>
+                              <span>{n.quantityFulfilled} / {n.quantityNeeded} {n.unit}</span>
+                              <span style={{ color: '#6B7280' }}>{n.progressPercent}%</span>
+                            </div>
+                            <div style={{ height: 5, borderRadius: 999, background: '#E5E7EB', overflow: 'hidden' }}>
+                              <div style={{ width: `${n.progressPercent}%`, height: '100%', background: '#6336EB', borderRadius: 999 }} />
+                            </div>
                           </div>
                         </td>
                         <td>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
-                            <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 9px', borderRadius: 999, ...badgeStyle }}>
+                            <span style={{ fontSize: '11px', fontWeight: 600, padding: '3px 9px', borderRadius: 999, ...badgeStyle }}>
                               {n.status}
                             </span>
-                            <span style={{ fontSize: '11.5px', color: 'var(--neutral-500)' }}>
-                              Priority: <strong>{n.urgencyLevel}</strong>
+                            <span style={{ fontSize: '11.5px', color: '#6B7280' }}>
+                              Priority: <strong style={{ color: '#374151', fontWeight: 600 }}>{n.urgencyLevel}</strong>
                             </span>
                           </div>
                         </td>
-                        <td className="col-center">
-                          <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
+                        <td style={{ width: '190px', minWidth: '190px', textAlign: 'center' }}>
+                          <div style={{ display: 'inline-flex', gap: 6, justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap' }}>
                             {['DRAFT', 'REJECTED', 'CHANGES_REQUESTED'].includes(n.status) && (
                               <>
-                                <button type="button" className="btn-secondary" style={{ padding: '5px 10px', fontSize: 12 }} onClick={() => { setEditingNeed(n); navigateTo('createNeed'); }}>
+                                <button type="button" className="btn-secondary" style={{ height: 30, padding: '0 10px', fontSize: 12, fontWeight: 600, borderRadius: 8, whiteSpace: 'nowrap' }} onClick={() => { setEditingNeed(n); navigateTo('createNeed'); }}>
                                   Edit
                                 </button>
                                 <button
                                   type="button"
                                   className="btn-primary"
-                                  style={{ padding: '5px 10px', fontSize: 12 }}
+                                  style={{ height: 30, padding: '0 10px', fontSize: 12, fontWeight: 600, borderRadius: 8, whiteSpace: 'nowrap' }}
                                   onClick={() => (n.status === 'DRAFT' ? submitNeed(n.id) : resubmitNeed(n.id))}
                                 >
                                   {n.status === 'DRAFT' ? 'Submit' : 'Resubmit'}
@@ -426,20 +428,20 @@ export default function NeedsView() {
                               <button
                                 type="button"
                                 className="btn-secondary"
-                                style={{ padding: '5px 10px', fontSize: 12, color: '#DC2626', borderColor: '#FECACA' }}
+                                style={{ height: 30, padding: '0 10px', fontSize: 12, fontWeight: 600, borderRadius: 8, whiteSpace: 'nowrap', color: '#DC2626', borderColor: '#FECACA', background: '#FEF2F2' }}
                                 onClick={() => { if (window.confirm(`Delete draft "${n.title}"?`)) deleteNeed(n.id); }}
                               >
                                 Delete
                               </button>
                             )}
-                            <button type="button" className="btn-secondary" style={{ padding: '5px 10px', fontSize: 12 }} onClick={() => openContributionsDrawer(n)}>
+                            <button type="button" className="btn-secondary" style={{ height: 30, padding: '0 10px', fontSize: 12, fontWeight: 600, borderRadius: 8, whiteSpace: 'nowrap', color: '#6336EB', borderColor: '#D9D6FE', background: '#F4F3FF' }} onClick={() => openContributionsDrawer(n)}>
                               Responses ({n.contributorsCount || 0})
                             </button>
                             {['PUBLISHED', 'PARTIALLY_FULFILLED', 'FULFILLED'].includes(n.status) && (
                               <button
                                 type="button"
                                 className="btn-secondary"
-                                style={{ padding: '5px 10px', fontSize: 12, color: '#166534', borderColor: '#BBF7D0' }}
+                                style={{ height: 30, padding: '0 10px', fontSize: 12, fontWeight: 600, borderRadius: 8, whiteSpace: 'nowrap', color: '#027A48', borderColor: '#A6F4C5', background: '#ECFDF3' }}
                                 onClick={() => { if (window.confirm(`Mark "${n.title}" as Completed?`)) completeNeed(n.id); }}
                               >
                                 Complete
