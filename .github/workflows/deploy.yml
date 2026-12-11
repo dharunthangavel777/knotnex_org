@@ -46,7 +46,7 @@ jobs:
       - name: Install Firebase CLI
         run: npm install -g firebase-tools
 
-      - name: Deploy to Firebase Hosting (knotnex-org)
+      - name: Deploy to Firebase Hosting (knotnex-org & knotnex-f68fd)
         env:
           FIREBASE_SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KNOTNEX_F68FD }}
         run: |
@@ -55,4 +55,4 @@ jobs:
           printf '%s' "$FIREBASE_SA_JSON" > "$SA_FILE"
           chmod 600 "$SA_FILE"
           export GOOGLE_APPLICATION_CREDENTIALS="$SA_FILE"
-          firebase deploy --only hosting:knotnex-org --project knotnex-f68fd
+          firebase deploy --only hosting:knotnex-org,hosting:knotnex-f68fd --project knotnex-f68fd
